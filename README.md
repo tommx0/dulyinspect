@@ -8,6 +8,9 @@ This repository packages the app as **one Docker image for one instance**: front
 container, with all data in one volume. It is meant for a small business running the app on its own server or NAS
 (e.g. Synology). The app source needed for the build is included in [`app/`](app/), so this repository is all you need to build the image.
 
+> **Project status:** DulyInspect is a personal spare-time project by a single developer. There is no guarantee that it
+> will be maintained, updated or supported in the future, and security fixes are provided on a best-effort basis.
+
 > The app speaks German and English: each device follows its browser language (German if it is German, otherwise English)
 > and can be switched at the bottom of every page. Inspection reports and labels use a fixed language per instance
 > (settings → company details).
@@ -244,7 +247,8 @@ also in a business, change it and pass it on. Whoever distributes a modified ver
 must provide the complete source code of their version under the same licence. No warranty, see sections 15 and 16 of the licence.
 
 **Dual licensing:** the author also licenses the same software under other terms, for example for use in a proprietary product
-or with a contract and support. Please contact the author.
+or with a support contract. Commitments on maintenance, updates and support periods exist only under such a contract.
+Please contact the author.
 
 The bundled third-party components (PostgreSQL, Supabase services, Caddy, npm packages) keep their own licences; the app lists
 them under „Open Source“ (`#/lizenzen`).
