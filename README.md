@@ -43,14 +43,16 @@ container, with all data in one volume. It is meant for a small business running
 
 ## Quick start
 
-You need the image as a file or from a registry (see [Building](#building)) and a reverse proxy with HTTPS in front of it –
-camera, QR scan and installing the app on a phone require HTTPS.
+You need the image and a reverse proxy with HTTPS in front of it – camera, QR scan and installing the app on a phone require
+HTTPS. For Intel/AMD (`linux/amd64`) the image is published ready-made at **`ghcr.io/tommx0/dulyinspect`** (one tag per
+version from 2.91.0 on, plus `latest`; no sign-in needed): put e.g. `image: ghcr.io/tommx0/dulyinspect:2.93.0` in the compose
+file below and Docker downloads it on start. For ARM or your own version, build the image yourself (see [Building](#building)).
 
 ```yaml
 # docker-compose.yml
 services:
   dulyinspect:
-    image: dulyinspect:latest
+    image: dulyinspect:latest   # ready-made (Intel/AMD): ghcr.io/tommx0/dulyinspect:<version>
     container_name: dulyinspect
     restart: unless-stopped
     ports:
@@ -153,7 +155,13 @@ Einstellungen → Mail).
 
 ## Updates
 
-Pull or import the new image and recreate the container (`docker compose up -d`). On the first start with a new app version:
+- **Image from ghcr.io:** change the version tag in `docker-compose.yml`, then `docker compose pull && docker compose up -d`.
+  On a Synology: stop the project, change the tag in its compose file, then *Build*.
+- **Image file:** import it (`docker load -i dulyinspect-<version>-<arch>.tar`, or Container Manager → Image → Add from file),
+  then `docker compose up -d` (Synology: stop the project, then *Build*).
+
+Prefer a version tag over `latest`: `docker compose up` does not download an image that is already present. Container Manager's
+registry search does not work with ghcr.io; the image name in the compose file is enough. On the first start with a new app version:
 
 1. A full backup is written first. If it fails, nothing starts.
 2. Auth and Storage migrate their schemas, then the missing app migrations run, one transaction per file.

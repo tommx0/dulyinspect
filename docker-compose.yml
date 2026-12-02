@@ -2,7 +2,7 @@
 # Docker: docker compose up -d   ·   Synology: Container Manager → Project → Create, paste this content
 services:
   dulyinspect:
-    image: dulyinspect:latest
+    image: dulyinspect:latest  # ready-made for Intel/AMD: ghcr.io/tommx0/dulyinspect:<version> (e.g. 2.93.0)
     container_name: dulyinspect
     restart: unless-stopped
     ports:

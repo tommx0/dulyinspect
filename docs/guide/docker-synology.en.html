@@ -56,9 +56,9 @@
     <p class="klein" style="max-width: 130mm">The app is available in German and English and follows the browser language (switchable at the bottom of every page). This guide quotes the German labels, with the English label in brackets where they first appear.</p>
   </div>
   <dl>
-    <dt>As of</dt><dd>3 November 2026 · app 2.90.0</dd>
+    <dt>As of</dt><dd>2 December 2026 · app 2.90.0</dd>
     <dt>Repository</dt><dd>github.com/tommx0/dulyinspect</dd>
-    <dt>Image</dt><dd>dulyinspect</dd>
+    <dt>Image</dt><dd>dulyinspect · ready-made for Intel/AMD: ghcr.io/tommx0/dulyinspect</dd>
     <dt>Licence</dt><dd>GNU AGPL-3.0, free software (file LICENSE in the repository)</dd>
     <dt>Status</dt><dd>Pre-release: tested automatically on Intel/AMD (amd64, GitHub workflow) and ARM (arm64); Safari/iOS and real Synology devices still pending (section 10)</dd>
   </dl>
@@ -69,7 +69,7 @@
   <ol>
     <li>Overview</li>
     <li>Requirements</li>
-    <li>Building and providing the image</li>
+    <li>Getting or building the image</li>
     <li>Environment variables</li>
     <li>Data folder and shares</li>
     <li>Running with Docker (Linux server)</li>
@@ -98,15 +98,27 @@
   <tr><td>Processor</td><td>Intel/AMD (<code>x86_64</code>, image for <code>linux/amd64</code>) or 64-bit ARM (<code>aarch64</code>, image for <code>linux/arm64</code>).
     The image must match the platform. Check via SSH with <code>uname -m</code>; on a Synology also under <span class="pfad">Info Center → General</span>.</td></tr>
   <tr><td>Memory</td><td>Measured at around 500–600 MB in operation. Recommended: at least 1.5 GB free, i.e. a device with 2 GB of RAM or more (4 GB is better).</td></tr>
-  <tr><td>Disk space</td><td>Image around 1.9 GB; the transfer file is around 0.35 GB (GitHub download as ZIP; the unpacked <code>.tar</code> is around 1.2 GB). On top of that the data: database under 100 MB at first, photos and reports depending on use. Plus the backups.</td></tr>
+  <tr><td>Disk space</td><td>Image around 1.9 GB; the download is around 0.35 GB (from the registry or as a ZIP from GitHub; the unpacked <code>.tar</code> is around 1.2 GB). On top of that the data: database under 100 MB at first, photos and reports depending on use. Plus the backups.</td></tr>
   <tr><td>Docker</td><td>Linux: Docker Engine 24 or later with the Compose plugin. Synology: DSM 7.2 or later with the <b>Container Manager</b> package.</td></tr>
   <tr><td>Internet</td><td>On the <b>first start</b> and the first time user management is opened, the container downloads program libraries. It then needs outbound internet access (section 10).</td></tr>
   <tr><td>Address and certificate</td><td>A name such as <code>inspection.example.com</code> that points to the server, and a certificate (Let's Encrypt), for use on site and on the road.</td></tr>
 </table>
 
-<h2>3. Building and providing the image</h2>
-<p>The image is handed over as a file (<code>.tar</code>). There are two ways to create it.</p>
-<h3>3.1 Via GitHub (recommended for Intel/AMD)</h3>
+<h2>3. Getting or building the image</h2>
+<p>For Intel/AMD the image is available ready-made in the GitHub registry (3.1). Docker or Container Manager then downloads it by itself; no file is needed.
+  For ARM, for a server without internet access or for your own version, the image is produced as a file (<code>.tar</code>): via GitHub (3.2) or locally (3.3).</p>
+<h3>3.1 Ready-made image from the GitHub registry (recommended for Intel/AMD)</h3>
+<p>Versions from 2.91.0 on are published at <code>ghcr.io/tommx0/dulyinspect</code>, each tagged with its version number (e.g. <code>2.93.0</code>),
+  and the newest one also as <code>latest</code>. No account or sign-in is needed. The available versions are listed at
+  <code>github.com/tommx0/dulyinspect/pkgs/container/dulyinspect</code>.</p>
+<ul>
+  <li>In the compose file (section 6 or 7.4), enter instead of <code>dulyinspect:latest</code>: <code>image: ghcr.io/tommx0/dulyinspect:2.93.0</code>.
+    On start, Docker or Container Manager downloads the image by itself (around 0.35 GB). No import is needed.</li>
+  <li><b>Version number rather than <code>latest</code>:</b> <code>docker compose up</code> or “Build” does not download an image again that is already on the device.
+    With the version number it is clear which version is running, and an update just means changing this number (section 9).</li>
+  <li><b>Intel/AMD only</b> (<code>linux/amd64</code>). On ARM this image does not start (<code>exec format error</code>); build the image yourself there (3.3).</li>
+</ul>
+<h3>3.2 Building a file via GitHub</h3>
 <ol class="schritt">
   <li>In the repository <code>tommx0/dulyinspect</code> on GitHub: <span class="pfad">Actions → Build image (amd64) → Run workflow</span>.</li>
   <li>The run takes about 10–15 minutes. It builds the image, starts it as a trial and checks first start, sign-in, file storage,
@@ -114,9 +126,9 @@
   <li>On the run's page, under <b>Artifacts</b>, download <code>dulyinspect-&lt;version&gt;-amd64</code>. This is a ZIP file.
     Unpacking it gives the <code>.tar</code> file for the import (section 6 or 7.3). The file is available for download for 5 days.</li>
 </ol>
-<p class="klein">With „Also publish to ghcr.io“ the image is also pushed to the private GitHub registry. This permanently uses storage
-  of the GitHub account (around 0.35 GB per version).</p>
-<h3>3.2 Locally with build.sh</h3>
+<p class="klein">With „Also publish to ghcr.io“ the image is also pushed to the GitHub registry of the account that owns the repository (<code>ghcr.io/&lt;account&gt;/dulyinspect</code>).
+  A new package starts out private there. Each version permanently uses around 0.35 GB of the GitHub account's storage.</p>
+<h3>3.3 Locally with build.sh</h3>
 <p>The script <code>build.sh</code> builds the image from the app source in the repository's <code>app/</code> folder and saves it as a <code>.tar</code> file.</p>
 <pre><code>git clone https://github.com/tommx0/dulyinspect.git
 cd dulyinspect
@@ -189,8 +201,10 @@ test/smoke-test.sh dulyinspect:latest   # optional: the same checks as on GitHub
 <div class="hinweis"><p><b>Docker Desktop (Mac, Windows):</b> use a named Docker volume instead of a folder from the computer (<code>dulyinspect-data:/data</code> plus a <code>volumes:</code> section, see README). Docker Desktop cannot keep Linux file owners on a host folder, and Postgres then refuses to start (<code>ERROR: /data cannot keep file owners …</code>). Linux servers and Synology shared folders are not affected.</p></div>
 <ol class="schritt">
   <li>Create a folder, e.g. <code>/opt/dulyinspect</code>, and copy the file <code>docker-compose.yml</code> from the repository into it.</li>
-  <li>Load the image (not needed if it was built on the server):
-    <pre><code>docker load -i dulyinspect-2.90.0-amd64.tar</code></pre></li>
+  <li>Provide the image. <b>From the registry</b> (Intel/AMD, section 3.1): enter <code>image: ghcr.io/tommx0/dulyinspect:&lt;version&gt;</code>
+    in <code>docker-compose.yml</code>; step 4 does the rest. <b>As a file:</b>
+    <pre><code>docker load -i dulyinspect-2.90.0-amd64.tar</code></pre>
+    Built on the server: skip this step.</li>
   <li>Enter the environment variables in <code>docker-compose.yml</code> (section 4), above all <code>APP_URL</code>.</li>
   <li>Start and follow the log:
     <pre><code>cd /opt/dulyinspect
@@ -205,7 +219,7 @@ docker compose logs -f</code></pre>
 <p>The compose file from the repository:</p>
 <pre><code>services:
   dulyinspect:
-    image: dulyinspect:latest
+    image: dulyinspect:latest  # ready-made from the registry (Intel/AMD): ghcr.io/tommx0/dulyinspect:&lt;version&gt;
     container_name: dulyinspect
     restart: unless-stopped
     ports:
@@ -248,7 +262,10 @@ docker compose logs -f</code></pre>
   <li>For backups (section 8) a Btrfs volume is recommended. It also makes snapshots of the share possible.</li>
 </ol>
 
-<h3>7.3 Import the image</h3>
+<h3>7.3 Provide the image</h3>
+<p><b>From the registry</b> (Intel/AMD, section 3.1): nothing to do here. The image is named in the project's compose file (7.4), and Container Manager downloads it when building.
+  The search under <span class="pfad">Image → Registry</span> does not find ghcr.io. That is not an error; it is not needed.</p>
+<p><b>As a file</b> (ARM or without internet access):</p>
 <ol class="schritt">
   <li>Copy the file <code>dulyinspect-&lt;version&gt;-amd64.tar</code> (or <code>-arm64</code>) into the <code>docker</code> share, e.g. with File Station (Upload).</li>
   <li><span class="pfad">Container Manager → Image → Add → Add From File</span> and select the file. The import takes a few minutes.</li>
@@ -264,6 +281,8 @@ docker compose logs -f</code></pre>
   <li><b>Project name:</b> <code>dulyinspect</code> · <b>Path:</b> <code>/docker/dulyinspect</code> · <b>Source:</b> “Create docker-compose.yml”.</li>
   <li>Paste the compose file from section 6 and adjust the values:
     <ul>
+      <li><code>image</code>: with the image from the registry <code>ghcr.io/tommx0/dulyinspect:&lt;version&gt;</code>, e.g. <code>ghcr.io/tommx0/dulyinspect:2.93.0</code>;
+        with an imported file it stays <code>dulyinspect:latest</code>.</li>
       <li><code>APP_URL</code>: the future HTTPS address (section 7.6), e.g. <code>https://inspection.example.com</code>.</li>
       <li>Port to the left of <code>:8080</code>: a free port on the Synology, e.g. <code>8090</code>. Ports 5000/5001 are used by DSM itself.</li>
       <li>Leave <code>./data:/data</code> as it is: <code>./</code> refers to the project folder <code>/docker/dulyinspect</code>.</li>
@@ -274,7 +293,9 @@ docker compose logs -f</code></pre>
 </ol>
 
 <h3>7.5 Alternative: container without a project</h3>
-<p>If you prefer clicking: <span class="pfad">Image → dulyinspect:latest → Run</span>.</p>
+<p>If you prefer clicking: <span class="pfad">Image → dulyinspect:latest → Run</span>. The image must already be in the list for this:
+  imported (7.3) or pulled from the registry via SSH with <code>sudo docker pull ghcr.io/tommx0/dulyinspect:&lt;version&gt;</code>.
+  Updates are easier with a project (7.4).</p>
 <ul>
   <li><b>General Settings:</b> container name <code>dulyinspect</code>, turn on “Enable auto-restart”.</li>
   <li><b>Port Settings:</b> local port <code>8090</code> → container port <code>8080</code>, TCP.</li>
@@ -383,15 +404,38 @@ docker compose logs -f</code></pre>
     page change or when the app goes to the background. <b>Never during an inspection:</b> as long as an inspection is open on a device
     or an inspection page is displayed, the old version stays until the inspection is completed.</li>
 </ol>
-<h3>Synology</h3>
+<div class="hinweis">
+  <p><b>Before the update:</b> the automatic backup only covers the database. To be completely safe, stop the project and back up
+    the whole <code>data</code> folder first (copy, Hyper Backup or snapshot, section 8), above all <code>secrets/</code> and <code>storage/</code>.
+    The version currently running is in <code>data/version</code>.</p>
+</div>
+<h3>Synology with the image from the registry</h3>
 <ol class="schritt">
-  <li>Build a new image file (section 3) and import it (section 7.3). It again carries the tag <code>latest</code>.</li>
+  <li><span class="pfad">Project → dulyinspect → Action → Stop</span>.</li>
+  <li>Edit the project's compose file (in the project's details, “YAML Configurations”) and only change the version number in the <code>image</code> line,
+    e.g. to <code>ghcr.io/tommx0/dulyinspect:2.93.0</code>. Everything else stays.</li>
+  <li>Save, then <span class="pfad">Action → Build</span>. Container Manager downloads the new image and recreates the container.
+    Alternatively via SSH: <code>cd /volume1/docker/dulyinspect &amp;&amp; sudo docker compose pull &amp;&amp; sudo docker compose up -d</code>.</li>
+  <li>In the log, look for <code>Update 2.86.0 → …: backup to …</code> and <code>Setup complete</code>.</li>
+</ol>
+<h3>Synology with an image file</h3>
+<ol class="schritt">
+  <li>Build a new image file (section 3.2 or 3.3) and import it (section 7.3). It again carries the tag <code>latest</code>.</li>
   <li><span class="pfad">Project → dulyinspect → Action → Stop</span>, then <span class="pfad">Action → Build</span>. The container is recreated from the new image.
     Alternatively via SSH: <code>cd /volume1/docker/dulyinspect &amp;&amp; sudo docker compose up -d --force-recreate</code>.</li>
   <li>In the log, look for <code>Update 2.86.0 → …: backup to …</code> and <code>Setup complete</code>.</li>
 </ol>
+<p class="klein">Switching from an image file to the registry is a normal update: stop the project, enter the registry name in <code>image</code>, Build.
+  This also applies to installations whose image was still called <code>anlagenpruefung-einzel</code> (up to 2.89). Container name and data folder stay.</p>
 <h3>Docker</h3>
-<pre><code>docker load -i dulyinspect-&lt;new version&gt;-amd64.tar   # or build again
+<pre><code># Image from the registry: change the version number in docker-compose.yml, then
+cd /opt/dulyinspect
+docker compose pull           # downloads the new image
+docker compose up -d          # recreates the container
+docker compose logs -f
+
+# Image as a file
+docker load -i dulyinspect-&lt;new version&gt;-amd64.tar   # or build again
 cd /opt/dulyinspect
 docker compose up -d          # detects the new image and recreates the container
 docker compose logs -f</code></pre>
@@ -430,6 +474,9 @@ docker compose logs -f</code></pre>
 <table>
   <tr><th style="width: 42%">Problem</th><th>Cause and remedy</th></tr>
   <tr><td>Container Manager reports “invalid Docker repository” when importing</td><td>Usually the ZIP was selected instead of the <code>.tar</code> inside it, or the file comes from an older build in the newer OCI layout. Unzip and use a current file (classic format since 2.90.0), or load it via SSH: <code>sudo docker load -i /volume1/docker/dulyinspect-…-amd64.tar</code>.</td></tr>
+  <tr><td>The search under <span class="pfad">Image → Registry</span> does not find ghcr.io</td><td>Container Manager's search does not work with ghcr.io. Get the image via the project's compose file (sections 7.3 and 7.4).</td></tr>
+  <tr><td>Container does not start, the log shows <code>exec format error</code></td><td>The image does not match the processor. The image from the registry is for Intel/AMD only; on ARM build the image yourself for <code>linux/arm64</code> (section 3.3).</td></tr>
+  <tr><td>After the update the old version is still running</td><td>The compose file says <code>latest</code>, and the old image with this tag was already on the device. Enter the version number (section 3.1) or run <code>sudo docker compose pull</code> via SSH, then build again.</td></tr>
   <tr><td>Camera or QR scanning does not work, the app cannot be installed</td><td>The app is running without HTTPS. Open it via the reverse proxy with a certificate (section 7.6).</td></tr>
   <tr><td>Changes by other inspectors only appear after a reload</td><td>The WebSocket headers are missing in the reverse proxy (section 7.6, step 3).</td></tr>
   <tr><td>Sign-in works, then the error „keine Verbindung“ (no connection)</td><td><code>APP_URL</code> does not match the address in the browser. Adjust it and recreate the container.</td></tr>
