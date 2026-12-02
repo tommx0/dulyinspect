@@ -54,7 +54,7 @@
       HTTPS, die Datensicherung und Updates.</p>
   </div>
   <dl>
-    <dt>Stand</dt><dd>2. Dezember 2026 · App 2.90.0</dd>
+    <dt>Stand</dt><dd>2. Dezember 2026 · App 2.93.1</dd>
     <dt>Repository</dt><dd>github.com/tommx0/dulyinspect</dd>
     <dt>Image</dt><dd>dulyinspect · fertig für Intel/AMD: ghcr.io/tommx0/dulyinspect</dd>
     <dt>Lizenz</dt><dd>GNU AGPL-3.0, freie Software (Datei LICENSE im Repository)</dd>
@@ -98,7 +98,8 @@
   <tr><td>Arbeitsspeicher</td><td>Gemessen rund 500–600 MB im Betrieb. Empfohlen: mindestens 1,5 GB frei, also ein Gerät mit 2 GB RAM oder mehr (besser 4 GB).</td></tr>
   <tr><td>Speicherplatz</td><td>Image rund 1,9 GB; geladen werden rund 0,35 GB (aus der Registry oder als ZIP von GitHub, die entpackte <code>.tar</code> rund 1,2 GB), dazu die Daten: Datenbank anfangs unter 100 MB, Fotos und Protokolle je nach Nutzung. Dazu die Sicherungen.</td></tr>
   <tr><td>Docker</td><td>Linux: Docker Engine ab Version 24 mit dem Compose-Plugin. Synology: DSM 7.2 oder neuer mit dem Paket <b>Container Manager</b>.</td></tr>
-  <tr><td>Internet</td><td>Beim <b>ersten Start</b> und beim ersten Aufruf der Benutzerverwaltung lädt der Container Programmbibliotheken nach. Er braucht dann ausgehenden Internetzugang (Abschnitt 10).</td></tr>
+  <tr><td>Internet</td><td>Beim <b>ersten Start</b> und beim ersten Aufruf der Benutzerverwaltung lädt der Container Programmbibliotheken nach. Er braucht dann ausgehenden Internetzugang (Abschnitt 10).
+    Für Mails außerdem ausgehende Verbindungen zum Mailserver, meist Port 587 oder 465 (Abschnitt 4).</td></tr>
   <tr><td>Adresse und Zertifikat</td><td>Ein Name wie <code>pruefung.firma.de</code>, der auf den Server zeigt, und ein Zertifikat (Let's Encrypt), für die Nutzung im Haus und unterwegs.</td></tr>
 </table>
 
@@ -159,6 +160,12 @@ test/smoke-test.sh dulyinspect:latest   # optional: dieselben Prüfungen wie auf
     (später in der App unter „Benutzer“ einschaltbar).</td></tr>
   <tr><td><code>SETUP_WITHOUT_KEY</code></td><td>nein</td><td><code>yes</code>: Die Ersteinrichtung im Browser fragt den Einrichtungsschlüssel nicht ab. <b>Nur für Tests</b> auf dem eigenen Rechner: Wer die Seite zuerst aufruft, wird Admin.</td></tr>
   <tr><td><code>MAX_ACTIVE_USERS</code></td><td>nein</td><td>Höchstzahl gleichzeitig aktiver Benutzer (laut Lizenz). Vorgabe: <code>2</code>.</td></tr>
+  <tr><td><code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_SECURITY</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>SMTP_FROM</code></td><td>nein</td>
+    <td>Mailserver des Betreibers (ab App 2.92). Die App bietet ihn unter <span class="pfad">Einstellungen → Mail</span> als „Mailserver des Betreibers nutzen“ an.
+    <code>SMTP_SECURITY</code>: <code>starttls</code> (Vorgabe), <code>tls</code> oder <code>none</code>. <code>SMTP_PORT</code>: Vorgabe <code>587</code>, bei <code>tls</code> <code>465</code>.
+    <code>SMTP_FROM</code> ist die Absenderadresse.</td></tr>
+  <tr><td><code>SMTP_ALLOW_PRIVATE</code></td><td>nein</td><td><code>yes</code>: Mailserver im lokalen Netz erlauben (u. a. Adressen 10.x, 172.16–31.x, 192.168.x und Namen ohne Punkt), sonst lehnt die App sie ab.
+    Vorgabe: <code>no</code>. <code>localhost</code> bleibt immer gesperrt.</td></tr>
 </table>
 <p class="klein">Die früheren deutschen Namen (<code>APP_ADRESSE</code>, <code>ADMIN_PASSWORT</code>, <code>ADMIN_PASSWORT_AENDERN</code>, <code>ADMIN_ZWEI_FAKTOR</code>,
   <code>MAX_AKTIVE_BENUTZER</code>, <code>EINRICHTUNG_OHNE_SCHLUESSEL</code>) und die Werte <code>ja</code>/<code>nein</code> gelten weiter als Alias.</p>
@@ -174,6 +181,10 @@ test/smoke-test.sh dulyinspect:latest   # optional: dieselben Prüfungen wie auf
   Danach führt die <b>Inbetriebnahme</b> der App durch Firmendaten, zu prüfende Anlagen, Checklisten, Impressum und Datenschutz, Erscheinungsbild, Etiketten und Benutzer.</p>
 <p><b>Adresse ändern:</b> <code>APP_URL</code> anpassen und den Container neu erzeugen. Die App übernimmt die neue Adresse beim nächsten Laden.
   Bereits gedruckte QR-Etiketten enthalten aber weiter die alte Adresse. Die Adresse sollte daher vor dem ersten Etikettendruck feststehen.</p>
+<p><b>Mailversand:</b> Die App verschickt Statusmails, Fehlermeldungen und die Links für „Passwort vergessen?“. Welchen Mailserver sie nutzt, wählt der Admin in der App
+  unter <span class="pfad">Einstellungen → Mail</span>: keinen, den Mailserver des Betreibers (nur wenn die <code>SMTP_*</code>-Variablen gesetzt sind) oder einen eigenen SMTP-Zugang,
+  z. B. den des E-Mail-Anbieters der Firma. Dessen Passwort speichert die App verschlüsselt, der Schlüssel liegt in <code>data/secrets</code>. Mit „Testmail senden“ lässt sich
+  die Einstellung sofort prüfen. Die <code>SMTP_*</code>-Variablen braucht es also nur, wenn der Betreiber den Mailserver vorgeben will.</p>
 <p class="klein">Alle übrigen Werte (Schlüssel, Datenbank-Passwörter) erzeugt der Container beim ersten Start selbst und legt sie im Datenordner ab. Sie werden nicht eingestellt.</p>
 
 <h2>5. Datenordner und Freigaben</h2>
@@ -185,7 +196,7 @@ test/smoke-test.sh dulyinspect:latest   # optional: dieselben Prüfungen wie auf
   <tr><td><code>postgres/</code></td><td>Datenbank. Nie im laufenden Betrieb kopieren oder öffnen (Abschnitt 8).</td></tr>
   <tr><td><code>storage/</code></td><td>Fotos, Unterschriften, Prüfprotokolle (PDF), Nachweise, Logo.</td></tr>
   <tr><td><code>storage-xattr/</code></td><td>Angaben zu den Dateien (Typ, Cache). Nur belegt, wenn der Ordner keine erweiterten Attribute kann, etwa bei Docker Desktop oder einer SMB/NFS-Freigabe. Gehört zu den Daten, nicht löschen.</td></tr>
-  <tr><td><code>secrets/</code></td><td>Schlüssel und Passwörter der Instanz (<code>instance.env</code>). <b>Nie löschen:</b> Ohne sie sind alle Anmeldungen ungültig, und verschlüsselte Einträge
+  <tr><td><code>secrets/</code></td><td>Schlüssel und Passwörter der Instanz (<code>instance.env</code>), auch der Schlüssel für das gespeicherte Passwort des Mailservers. <b>Nie löschen:</b> Ohne sie sind alle Anmeldungen ungültig, und verschlüsselte Einträge
     der Datenbank sind nicht mehr lesbar. Gehört in jede Sicherung und muss vertraulich bleiben.</td></tr>
   <tr><td><code>backups/</code></td><td>Datenbank-Sicherungen: automatisch vor jedem Versionswechsel (<code>pre-*.sql.gz</code>, die letzten 5)
     und die geplanten (<code>live-*.sql.gz</code>, Abschnitt 8).</td></tr>
@@ -236,6 +247,15 @@ docker compose logs -f</code></pre>
       # ADMIN_EMAIL: "admin@lokal"
       # ADMIN_NAME: "Administrator"
       # ADMIN_PASSWORD: "mindestens-10-Zeichen"
+      # Optional: Mailserver, den die App als „Mailserver des Betreibers“ anbietet (Einstellungen → Mail).
+      # Ohne ihn kann der Admin in der App selbst einen Mailserver eintragen.
+      # SMTP_HOST: "smtp.firma.de"
+      # SMTP_PORT: "587"
+      # SMTP_SECURITY: "starttls"        # starttls, tls oder none
+      # SMTP_USER: "pruefung@firma.de"
+      # SMTP_PASSWORD: "…"
+      # SMTP_FROM: "pruefung@firma.de"
+      # SMTP_ALLOW_PRIVATE: "no"         # yes: Mailserver im lokalen Netz (z. B. 192.168.x.x)
     stop_grace_period: 60s</code></pre>
 <p>Ohne Compose geht dasselbe mit einem Befehl:</p>
 <pre><code>docker run -d --name dulyinspect --restart unless-stopped --stop-timeout 60 \
@@ -335,13 +355,17 @@ docker compose logs -f</code></pre>
   <li>Das <b>Schlüsselblatt</b> der Verschlüsselung herunterladen, ausdrucken und sicher aufbewahren: Ohne es sind verschlüsselte Daten nicht wiederherstellbar.</li>
   <li>Danach führt die <b>Inbetriebnahme</b> Schritt für Schritt durch die Einrichtung. Jeder Schritt lässt sich überspringen und später unter
     <span class="pfad">Einstellungen → Inbetriebnahme</span> nachholen.</li>
+  <li><span class="pfad">Einstellungen → Mail</span>: einen Mailserver wählen und eine Testmail senden (Abschnitt 4). Erst dann funktionieren „Passwort vergessen?“,
+    Statusmails und Fehlermeldungen per Mail.</li>
   <li>Auf dem Handy die Adresse öffnen und über „Zum Home-Bildschirm“ installieren. Erst dann funktioniert die Offline-Nutzung zuverlässig, besonders auf dem iPhone.</li>
 </ol>
 
 <h3>7.8 Admin-Passwort vergessen</h3>
 <p>Gibt es einen zweiten Admin, setzt er unter <span class="pfad">Benutzer → Passwort</span> ein neues Passwort. Das ist der einfachste Weg; legen Sie deshalb am besten von Anfang an zwei Admin-Zugänge an.
-  Eine Funktion „Passwort vergessen“ per E-Mail gibt es nicht, und ein späteres Ändern von <code>ADMIN_PASSWORD</code> wirkt nicht (Abschnitt 4).</p>
-<p>Ist kein anderer Admin da, hilft der Befehl <code>reset-admin</code> im Container. Er braucht Zugriff auf den Container, aber kein Passwort der App:</p>
+  Ein späteres Ändern von <code>ADMIN_PASSWORD</code> wirkt nicht (Abschnitt 4).</p>
+<p>Ist ein Mailserver eingerichtet (Abschnitt 4), hilft sich jeder Benutzer selbst: <b>„Passwort vergessen?“</b> auf der Anmeldeseite schickt einen Link,
+  der eine Stunde gilt. Mit zweitem Faktor fragt die App auch dessen Code ab. Der Admin kann das Angebot unter <span class="pfad">Einstellungen → Mail</span> abschalten.</p>
+<p>Hilft beides nicht, etwa ohne Mailserver und ohne anderen Admin, hilft der Befehl <code>reset-admin</code> im Container. Er braucht Zugriff auf den Container, aber kein Passwort der App:</p>
 <ol class="schritt">
   <li>Synology: <span class="pfad">Container Manager → Container → dulyinspect → Details → Terminal → Erstellen → Mit Befehl starten</span>, Befehl <code>bash</code>.
     Alternativ per SSH: <code>sudo docker exec -it dulyinspect bash</code>. Linux-Server: <code>docker exec -it dulyinspect bash</code>.</li>
@@ -454,6 +478,7 @@ docker compose logs -f</code></pre>
     Echtzeit-Verbindung, Sicherung, Update mit Sicherung, Datenerhalt, Sperren. <b>Noch nicht</b> auf einem echten Synology-Gerät: Die Menüpunkte in Abschnitt 7
     folgen DSM 7.2, sind aber nicht an einem Gerät nachgeklickt.</li>
   <li><b>Safari/iPhone:</b> Der Echtzeit-Abgleich ist unter Safari noch nicht geprüft, Chrome ist geprüft.</li>
+  <li><b>Mailversand:</b> Die automatischen Tests prüfen die Mail-Funktionen ohne Mailserver. Der Versand über einen echten Mailserver ist für dieses Image noch nicht getestet.</li>
   <li><b>Kein Demomodus, keine Vorschauversion:</b> Das Image ist für den Echtbetrieb gebaut. Es gibt keinen Hinweis und kein Wasserzeichen „Vorschauversion“,
     und der Demomodus ist fest aus. Neue Versionen laden ohne Rückfrage (Abschnitt 9).</li>
   <li><b>Internetzugang:</b> Die Server-Funktionen laden beim ersten Aufruf Bibliotheken aus dem Internet (npm). Ohne ausgehenden Zugang scheitern der erste Admin aus den Variablen
@@ -467,6 +492,8 @@ docker compose logs -f</code></pre>
   <tr><td><code>ERROR: /data is already in use by another container. Stop the other one first.</code></td><td>Ein zweiter Container nutzt denselben Datenordner. Den anderen stoppen, dann erneut starten.</td></tr>
   <tr><td><code>ERROR: The database has schema …, this image only knows up to … (older image?)</code></td><td>Das Image ist älter als die Daten. Das neuere Image verwenden.</td></tr>
   <tr><td><code>ERROR: The data was created by Postgres …, this image has Postgres …</code></td><td>Wechsel der Datenbank-Hauptversion, siehe oben. Nichts wurde verändert.</td></tr>
+  <tr><td><code>mail-takt failed: …</code></td><td>Der stündliche Anstoß für die Statusmail ist gescheitert, etwa weil die Serverfunktionen gerade neu starten.
+    Die nächste Stunde holt das nach. Fehler beim Versand selbst zeigt die App unter <span class="pfad">Einstellungen → Mail</span>.</td></tr>
   <tr><td><code>Backup failed – start aborted.</code></td><td>Meist zu wenig Speicherplatz. Platz schaffen und erneut starten.</td></tr>
   <tr><td><code>ERROR in migration … – data unchanged, backup in /data/backups.</code></td><td>Aktualisierung der Datenbank gescheitert, der vorherige Stand bleibt. Protokoll an den Support geben.</td></tr>
   <tr><td><code>ERROR creating the admin: …</code></td><td>Meist ein zu kurzes Passwort (unter 10 Zeichen) oder fehlender Internetzugang. Variable korrigieren und neu starten.</td></tr>
@@ -483,7 +510,8 @@ docker compose logs -f</code></pre>
   <tr><td>Kamera bzw. QR-Scan geht nicht, App lässt sich nicht installieren</td><td>Die App läuft ohne HTTPS. Über den Reverse Proxy mit Zertifikat aufrufen (Abschnitt 7.6).</td></tr>
   <tr><td>Änderungen anderer Prüfer erscheinen erst nach dem Neuladen</td><td>WebSocket-Kopfzeilen im Reverse Proxy fehlen (Abschnitt 7.6, Schritt 3).</td></tr>
   <tr><td>Anmeldung klappt, danach Fehler „keine Verbindung“</td><td><code>APP_URL</code> stimmt nicht mit der Adresse im Browser überein. Anpassen und Container neu erzeugen.</td></tr>
-  <tr><td>Admin hat das Passwort vergessen</td><td>Ein anderer Admin setzt es unter <span class="pfad">Benutzer → Passwort</span> neu, sonst <code>reset-admin</code> im Container (Abschnitt 7.8).</td></tr>
+  <tr><td>Admin hat das Passwort vergessen</td><td>„Passwort vergessen?“ auf der Anmeldeseite (mit Mailserver), oder ein anderer Admin setzt es unter <span class="pfad">Benutzer → Passwort</span> neu, sonst <code>reset-admin</code> im Container (Abschnitt 7.8).</td></tr>
+  <tr><td>Testmail kommt nicht an oder wird abgelehnt</td><td>Port und Verschlüsselung prüfen (587 mit STARTTLS, 465 mit SSL/TLS) und im Spam-Ordner nachsehen. Ein Mailserver im lokalen Netz (z. B. 192.168.x.x) braucht <code>SMTP_ALLOW_PRIVATE: "yes"</code>, auch wenn er in der App eingetragen ist.</td></tr>
   <tr><td>Container startet nicht, Port belegt</td><td>Den linken Port (8090) auf einen freien ändern, auch im Reverse Proxy.</td></tr>
 </table>
 

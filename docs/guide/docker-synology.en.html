@@ -56,7 +56,7 @@
     <p class="klein" style="max-width: 130mm">The app is available in German and English and follows the browser language (switchable at the bottom of every page). This guide quotes the German labels, with the English label in brackets where they first appear.</p>
   </div>
   <dl>
-    <dt>As of</dt><dd>2 December 2026 · app 2.90.0</dd>
+    <dt>As of</dt><dd>2 December 2026 · app 2.93.1</dd>
     <dt>Repository</dt><dd>github.com/tommx0/dulyinspect</dd>
     <dt>Image</dt><dd>dulyinspect · ready-made for Intel/AMD: ghcr.io/tommx0/dulyinspect</dd>
     <dt>Licence</dt><dd>GNU AGPL-3.0, free software (file LICENSE in the repository)</dd>
@@ -100,7 +100,8 @@
   <tr><td>Memory</td><td>Measured at around 500–600 MB in operation. Recommended: at least 1.5 GB free, i.e. a device with 2 GB of RAM or more (4 GB is better).</td></tr>
   <tr><td>Disk space</td><td>Image around 1.9 GB; the download is around 0.35 GB (from the registry or as a ZIP from GitHub; the unpacked <code>.tar</code> is around 1.2 GB). On top of that the data: database under 100 MB at first, photos and reports depending on use. Plus the backups.</td></tr>
   <tr><td>Docker</td><td>Linux: Docker Engine 24 or later with the Compose plugin. Synology: DSM 7.2 or later with the <b>Container Manager</b> package.</td></tr>
-  <tr><td>Internet</td><td>On the <b>first start</b> and the first time user management is opened, the container downloads program libraries. It then needs outbound internet access (section 10).</td></tr>
+  <tr><td>Internet</td><td>On the <b>first start</b> and the first time user management is opened, the container downloads program libraries. It then needs outbound internet access (section 10).
+    For email also outbound connections to the mail server, usually port 587 or 465 (section 4).</td></tr>
   <tr><td>Address and certificate</td><td>A name such as <code>inspection.example.com</code> that points to the server, and a certificate (Let's Encrypt), for use on site and on the road.</td></tr>
 </table>
 
@@ -161,6 +162,12 @@ test/smoke-test.sh dulyinspect:latest   # optional: the same checks as on GitHub
     (can be switched on later in the app under „Benutzer“ (users)).</td></tr>
   <tr><td><code>SETUP_WITHOUT_KEY</code></td><td>no</td><td><code>yes</code>: the initial setup in the browser does not ask for the setup key. <b>For testing only</b> on your own computer: whoever opens the page first becomes admin.</td></tr>
   <tr><td><code>MAX_ACTIVE_USERS</code></td><td>no</td><td>Maximum number of users active at the same time (per licence). Default: <code>2</code>.</td></tr>
+  <tr><td><code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_SECURITY</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>SMTP_FROM</code></td><td>no</td>
+    <td>The operator's mail server (from app 2.92 on). The app offers it under <span class="pfad">Einstellungen → Mail</span> (Settings → Email) as „Mailserver des Betreibers nutzen“ (Use the operator’s mail server).
+    <code>SMTP_SECURITY</code>: <code>starttls</code> (default), <code>tls</code> or <code>none</code>. <code>SMTP_PORT</code>: default <code>587</code>, with <code>tls</code> <code>465</code>.
+    <code>SMTP_FROM</code> is the sender address.</td></tr>
+  <tr><td><code>SMTP_ALLOW_PRIVATE</code></td><td>no</td><td><code>yes</code>: allow a mail server in the local network (among others addresses 10.x, 172.16–31.x, 192.168.x and names without a dot); otherwise the app refuses it.
+    Default: <code>no</code>. <code>localhost</code> is always blocked.</td></tr>
 </table>
 <p class="klein">The former German names (<code>APP_ADRESSE</code>, <code>ADMIN_PASSWORT</code>, <code>ADMIN_PASSWORT_AENDERN</code>, <code>ADMIN_ZWEI_FAKTOR</code>,
   <code>MAX_AKTIVE_BENUTZER</code>, <code>EINRICHTUNG_OHNE_SCHLUESSEL</code>) and the values <code>ja</code>/<code>nein</code> still work as aliases.</p>
@@ -176,6 +183,10 @@ test/smoke-test.sh dulyinspect:latest   # optional: the same checks as on GitHub
   After that, the app's <b>Inbetriebnahme</b> (commissioning wizard) guides you through company details, installations to inspect, checklists, legal notice and privacy policy, appearance, labels and users.</p>
 <p><b>Changing the address:</b> adjust <code>APP_URL</code> and recreate the container. The app picks up the new address the next time it loads.
   QR labels that have already been printed still contain the old address, though. The address should therefore be settled before the first labels are printed.</p>
+<p><b>Sending email:</b> the app sends status emails, error reports and the links for „Passwort vergessen?“ (Forgot password?). The admin chooses the mail server in the app
+  under <span class="pfad">Einstellungen → Mail</span> (Settings → Email): none, the operator's mail server (only if the <code>SMTP_*</code> variables are set), or their own SMTP account,
+  e.g. that of the company's email provider. The app stores its password encrypted; the key is in <code>data/secrets</code>. „Testmail senden“ (Send test email) checks the
+  settings right away. So the <code>SMTP_*</code> variables are only needed if the operator wants to provide the mail server.</p>
 <p class="klein">All other values (keys, database passwords) are generated by the container on first start and stored in the data folder. You do not set them.</p>
 
 <h2>5. Data folder and shares</h2>
@@ -187,7 +198,7 @@ test/smoke-test.sh dulyinspect:latest   # optional: the same checks as on GitHub
   <tr><td><code>postgres/</code></td><td>Database. Never copy or open it while the container is running (section 8).</td></tr>
   <tr><td><code>storage/</code></td><td>Photos, signatures, inspection reports (PDF), certificates and evidence, logo.</td></tr>
   <tr><td><code>storage-xattr/</code></td><td>Metadata about the files (type, cache). Only used if the folder does not support extended attributes, e.g. with Docker Desktop or an SMB/NFS share. Part of the data; do not delete.</td></tr>
-  <tr><td><code>secrets/</code></td><td>Keys and passwords of the instance (<code>instance.env</code>). <b>Never delete:</b> without them all sign-ins become invalid, and encrypted entries
+  <tr><td><code>secrets/</code></td><td>Keys and passwords of the instance (<code>instance.env</code>), including the key for the stored mail server password. <b>Never delete:</b> without them all sign-ins become invalid, and encrypted entries
     in the database can no longer be read. Include in every backup and keep confidential.</td></tr>
   <tr><td><code>backups/</code></td><td>Database backups: automatically before every version change (<code>pre-*.sql.gz</code>, the last 5)
     and the scheduled ones (<code>live-*.sql.gz</code>, section 8).</td></tr>
@@ -238,6 +249,15 @@ docker compose logs -f</code></pre>
       # ADMIN_EMAIL: "admin@lokal"
       # ADMIN_NAME: "Administrator"
       # ADMIN_PASSWORD: "at-least-10-characters"
+      # Optional: mail server offered in the app as "Mailserver des Betreibers" (Einstellungen → Mail).
+      # Without it, the admin can still enter a mail server in the app itself.
+      # SMTP_HOST: "smtp.example.com"
+      # SMTP_PORT: "587"
+      # SMTP_SECURITY: "starttls"        # starttls, tls or none
+      # SMTP_USER: "inspection@example.com"
+      # SMTP_PASSWORD: "…"
+      # SMTP_FROM: "inspection@example.com"
+      # SMTP_ALLOW_PRIVATE: "no"         # yes: mail server in the local network (e.g. 192.168.x.x)
     stop_grace_period: 60s</code></pre>
 <p>Without Compose, the same works with a single command:</p>
 <pre><code>docker run -d --name dulyinspect --restart unless-stopped --stop-timeout 60 \
@@ -337,13 +357,17 @@ docker compose logs -f</code></pre>
   <li>Download the encryption <b>Schlüsselblatt</b> (key sheet), print it and keep it safe: without it, encrypted data cannot be recovered.</li>
   <li>After that, the <b>Inbetriebnahme</b> (commissioning wizard) guides you step by step through the setup. Every step can be skipped and done later under
     <span class="pfad">Einstellungen → Inbetriebnahme</span> (settings → commissioning).</li>
+  <li><span class="pfad">Einstellungen → Mail</span> (Settings → Email): choose a mail server and send a test email (section 4). Only then do „Passwort vergessen?“,
+    status emails and error reports by email work.</li>
   <li>On the phone, open the address and install it via “Add to Home Screen”. Only then does offline use work reliably, especially on the iPhone.</li>
 </ol>
 
 <h3>7.8 Forgotten admin password</h3>
 <p>If there is a second admin, they set a new password under <span class="pfad">Benutzer → Passwort</span>. That is the simplest way, so it is best to create two admin accounts from the start.
-  There is no “forgot password” function by email, and changing <code>ADMIN_PASSWORD</code> later has no effect (section 4).</p>
-<p>If no other admin is available, the <code>reset-admin</code> command in the container helps. It needs access to the container, but no password of the app:</p>
+  Changing <code>ADMIN_PASSWORD</code> later has no effect (section 4).</p>
+<p>If a mail server is set up (section 4), every user can help themselves: <b>„Passwort vergessen?“</b> (Forgot password?) on the sign-in page sends a link
+  that is valid for one hour. With a second factor, the app asks for its code as well. The admin can turn this offer off under <span class="pfad">Einstellungen → Mail</span>.</p>
+<p>If neither helps, e.g. without a mail server and without another admin, the <code>reset-admin</code> command in the container helps. It needs access to the container, but no password of the app:</p>
 <ol class="schritt">
   <li>Synology: <span class="pfad">Container Manager → Container → dulyinspect → Details → Terminal → Create → Launch with command</span>, command <code>bash</code>.
     Or via SSH: <code>sudo docker exec -it dulyinspect bash</code>. Linux server: <code>docker exec -it dulyinspect bash</code>.</li>
@@ -456,6 +480,7 @@ docker compose logs -f</code></pre>
     real-time connection, backup, update with backup, data retention, locks. <b>Not yet</b> on a real Synology device: the menu items in section 7
     follow DSM 7.2 but have not been clicked through on a device.</li>
   <li><b>Safari/iPhone:</b> real-time sync has not yet been checked in Safari; Chrome has been checked.</li>
+  <li><b>Sending email:</b> the automated tests check the email functions without a mail server. Sending through a real mail server has not yet been tested for this image.</li>
   <li><b>No demo mode, no preview version:</b> the image is built for production use. There is no „Vorschauversion“ (preview version) notice or watermark,
     and demo mode is permanently off. New versions load without asking (section 9).</li>
   <li><b>Internet access:</b> the server functions download libraries from the internet (npm) on first use. Without outbound access, creating the first admin from the variables
@@ -469,6 +494,8 @@ docker compose logs -f</code></pre>
   <tr><td><code>ERROR: /data is already in use by another container. Stop the other one first.</code></td><td>A second container is using the same data folder. Stop the other one, then start again.</td></tr>
   <tr><td><code>ERROR: The database has schema …, this image only knows up to … (older image?)</code></td><td>The image is older than the data. Use the newer image.</td></tr>
   <tr><td><code>ERROR: The data was created by Postgres …, this image has Postgres …</code></td><td>Change of the database major version, see above. Nothing has been changed.</td></tr>
+  <tr><td><code>mail-takt failed: …</code></td><td>The hourly trigger for the status email failed, e.g. because the server functions were restarting.
+    The next hour catches up. Errors while sending are shown by the app under <span class="pfad">Einstellungen → Mail</span>.</td></tr>
   <tr><td><code>Backup failed – start aborted.</code></td><td>Usually not enough disk space. Free up space and start again.</td></tr>
   <tr><td><code>ERROR in migration … – data unchanged, backup in /data/backups.</code></td><td>The database update failed; the previous state is kept. Send the log to support.</td></tr>
   <tr><td><code>ERROR creating the admin: …</code></td><td>Usually a password that is too short (under 10 characters) or no internet access. Correct the variable and restart.</td></tr>
@@ -485,7 +512,8 @@ docker compose logs -f</code></pre>
   <tr><td>Camera or QR scanning does not work, the app cannot be installed</td><td>The app is running without HTTPS. Open it via the reverse proxy with a certificate (section 7.6).</td></tr>
   <tr><td>Changes by other inspectors only appear after a reload</td><td>The WebSocket headers are missing in the reverse proxy (section 7.6, step 3).</td></tr>
   <tr><td>Sign-in works, then the error „keine Verbindung“ (no connection)</td><td><code>APP_URL</code> does not match the address in the browser. Adjust it and recreate the container.</td></tr>
-  <tr><td>An admin has forgotten the password</td><td>Another admin sets a new one under <span class="pfad">Benutzer → Passwort</span>, otherwise <code>reset-admin</code> in the container (section 7.8).</td></tr>
+  <tr><td>An admin has forgotten the password</td><td>„Passwort vergessen?“ (Forgot password?) on the sign-in page (with a mail server), or another admin sets a new one under <span class="pfad">Benutzer → Passwort</span>, otherwise <code>reset-admin</code> in the container (section 7.8).</td></tr>
+  <tr><td>The test email does not arrive or is refused</td><td>Check port and encryption (587 with STARTTLS, 465 with SSL/TLS) and look in the spam folder. A mail server in the local network (e.g. 192.168.x.x) needs <code>SMTP_ALLOW_PRIVATE: "yes"</code>, even if it was entered in the app.</td></tr>
   <tr><td>Container does not start, port in use</td><td>Change the left port (8090) to a free one, in the reverse proxy as well.</td></tr>
 </table>
 
