@@ -45,7 +45,7 @@ container, with all data in one volume. It is meant for a small business running
 
 You need the image and a reverse proxy with HTTPS in front of it – camera, QR scan and installing the app on a phone require
 HTTPS. For Intel/AMD (`linux/amd64`) the image is published ready-made at **`ghcr.io/tommx0/dulyinspect`** (one tag per
-version from 2.91.0 on, plus `latest`; no sign-in needed): put e.g. `image: ghcr.io/tommx0/dulyinspect:2.93.0` in the compose
+version from 2.91.0 on, plus `latest`; no sign-in needed): put e.g. `image: ghcr.io/tommx0/dulyinspect:2.93.1` in the compose
 file below and Docker downloads it on start. For ARM or your own version, build the image yourself (see [Building](#building)).
 
 ```yaml
@@ -160,7 +160,9 @@ Einstellungen → Mail).
 - **Image file:** import it (`docker load -i dulyinspect-<version>-<arch>.tar`, or Container Manager → Image → Add from file),
   then `docker compose up -d` (Synology: stop the project, then *Build*).
 
-Prefer a version tag over `latest`: `docker compose up` does not download an image that is already present. Container Manager's
+With `latest`, `docker compose up` does not download an image that is already present. Either use a version tag, or put
+`pull_policy: always` below `image: ghcr.io/tommx0/dulyinspect:latest`: every `up` (Synology: *Build*) then fetches the newest
+image first; a reboot alone never updates. Container Manager's
 registry search does not work with ghcr.io; the image name in the compose file is enough. On the first start with a new app version:
 
 1. A full backup is written first. If it fails, nothing starts.

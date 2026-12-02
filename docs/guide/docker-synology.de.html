@@ -106,14 +106,17 @@
 <p>Für Intel/AMD gibt es das Image fertig in der GitHub-Registry (3.1). Docker bzw. der Container Manager lädt es dann selbst, eine Datei braucht es nicht.
   Für ARM, ohne Internetzugang des Servers oder für eine eigene Version entsteht das Image als Datei (<code>.tar</code>): über GitHub (3.2) oder lokal (3.3).</p>
 <h3>3.1 Fertiges Image aus der GitHub-Registry (empfohlen für Intel/AMD)</h3>
-<p>Die Versionen ab 2.91.0 liegen öffentlich unter <code>ghcr.io/tommx0/dulyinspect</code>, je mit der Versionsnummer als Tag (z. B. <code>2.93.0</code>)
+<p>Die Versionen ab 2.91.0 liegen öffentlich unter <code>ghcr.io/tommx0/dulyinspect</code>, je mit der Versionsnummer als Tag (z. B. <code>2.93.1</code>)
   und die neueste zusätzlich als <code>latest</code>. Ein Konto oder eine Anmeldung ist nicht nötig. Die vorhandenen Versionen zeigt
   <code>github.com/tommx0/dulyinspect/pkgs/container/dulyinspect</code>.</p>
 <ul>
-  <li>In der Compose-Datei (Abschnitt 6 bzw. 7.4) statt <code>dulyinspect:latest</code> eintragen: <code>image: ghcr.io/tommx0/dulyinspect:2.93.0</code>.
+  <li>In der Compose-Datei (Abschnitt 6 bzw. 7.4) statt <code>dulyinspect:latest</code> eintragen: <code>image: ghcr.io/tommx0/dulyinspect:2.93.1</code>.
     Beim Start lädt Docker bzw. der Container Manager das Image selbst (rund 0,35 GB). Ein Import entfällt.</li>
   <li><b>Versionsnummer statt <code>latest</code>:</b> Ein Image, das schon auf dem Gerät liegt, lädt <code>docker compose up</code> bzw. „Erstellen“ nicht neu.
     Mit der Versionsnummer ist klar, welche Version läuft, und ein Update heißt nur: diese Zahl ändern (Abschnitt 9).</li>
+  <li><b>Oder immer die neueste Version:</b> <code>image: ghcr.io/tommx0/dulyinspect:latest</code> und darunter <code>pull_policy: always</code>.
+    Dann lädt jedes „Erstellen“ bzw. <code>docker compose up</code> zuerst das aktuelle <code>latest</code>. Ein Neustart des Geräts aktualisiert nicht, ein Update gibt es nur auf Klick.
+    Ist ghcr.io gerade nicht erreichbar, scheitert „Erstellen“. Welche Version läuft, steht dann nur in <code>data/version</code> und im Protokoll.</li>
   <li><b>Nur Intel/AMD</b> (<code>linux/amd64</code>). Auf ARM startet dieses Image nicht (<code>exec format error</code>), dort das Image selbst bauen (3.3).</li>
 </ul>
 <h3>3.2 Über GitHub als Datei bauen</h3>
@@ -218,6 +221,7 @@ docker compose logs -f</code></pre>
 <pre><code>services:
   dulyinspect:
     image: dulyinspect:latest  # fertig aus der Registry (Intel/AMD): ghcr.io/tommx0/dulyinspect:&lt;Version&gt;
+    # pull_policy: always      # nur mit ghcr.io/tommx0/dulyinspect:latest: bei jedem Erstellen die neueste Version laden
     container_name: dulyinspect
     restart: unless-stopped
     ports:
@@ -279,7 +283,7 @@ docker compose logs -f</code></pre>
   <li><b>Projektname:</b> <code>dulyinspect</code> · <b>Pfad:</b> <code>/docker/dulyinspect</code> · <b>Quelle:</b> „docker-compose.yml erstellen“.</li>
   <li>Den Inhalt der Compose-Datei aus Abschnitt 6 einfügen und die Werte anpassen:
     <ul>
-      <li><code>image</code>: mit dem Image aus der Registry <code>ghcr.io/tommx0/dulyinspect:&lt;Version&gt;</code>, z. B. <code>ghcr.io/tommx0/dulyinspect:2.93.0</code>;
+      <li><code>image</code>: mit dem Image aus der Registry <code>ghcr.io/tommx0/dulyinspect:&lt;Version&gt;</code>, z. B. <code>ghcr.io/tommx0/dulyinspect:2.93.1</code>;
         mit einer importierten Datei bleibt <code>dulyinspect:latest</code>.</li>
       <li><code>APP_URL</code>: die spätere HTTPS-Adresse (Abschnitt 7.6), z. B. <code>https://pruefung.firma.de</code>.</li>
       <li>Port links von <code>:8080</code>: ein freier Port der Synology, z. B. <code>8090</code>. Die Ports 5000/5001 belegt DSM selbst.</li>
@@ -411,11 +415,12 @@ docker compose logs -f</code></pre>
 <ol class="schritt">
   <li><span class="pfad">Projekt → dulyinspect → Aktion → Stoppen</span>.</li>
   <li>Die Compose-Datei des Projekts bearbeiten (in den Details des Projekts, „YAML-Konfiguration“) und nur die Versionsnummer in der Zeile <code>image</code> ändern,
-    z. B. auf <code>ghcr.io/tommx0/dulyinspect:2.93.0</code>. Alles andere bleibt.</li>
+    z. B. auf <code>ghcr.io/tommx0/dulyinspect:2.93.1</code>. Alles andere bleibt.</li>
   <li>Speichern, dann <span class="pfad">Aktion → Erstellen</span>. Der Container Manager lädt das neue Image und erzeugt den Container neu.
     Alternativ per SSH: <code>cd /volume1/docker/dulyinspect &amp;&amp; sudo docker compose pull &amp;&amp; sudo docker compose up -d</code>.</li>
   <li>Im Protokoll auf <code>Update 2.86.0 → …: backup to …</code> und <code>Setup complete</code> achten.</li>
 </ol>
+<p class="klein">Mit <code>latest</code> und <code>pull_policy: always</code> (Abschnitt 3.1) entfällt Schritt 2: Stoppen und Erstellen genügt, das lädt die neueste Version.</p>
 <h3>Synology mit einer Image-Datei</h3>
 <ol class="schritt">
   <li>Neue Image-Datei bauen (Abschnitt 3.2 oder 3.3) und importieren (Abschnitt 7.3). Sie trägt wieder den Tag <code>latest</code>.</li>
@@ -426,7 +431,7 @@ docker compose logs -f</code></pre>
 <p class="klein">Ein Wechsel von der Image-Datei zur Registry ist ein normales Update: Projekt stoppen, in <code>image</code> den Namen aus der Registry eintragen, Erstellen.
   Das gilt auch für Installationen, deren Image noch <code>anlagenpruefung-einzel</code> hieß (bis 2.89). Containername und Datenordner bleiben.</p>
 <h3>Docker</h3>
-<pre><code># Image aus der Registry: Versionsnummer in docker-compose.yml ändern, dann
+<pre><code># Image aus der Registry: Versionsnummer in docker-compose.yml ändern (entfällt bei latest), dann
 cd /opt/dulyinspect
 docker compose pull           # lädt das neue Image
 docker compose up -d          # erzeugt den Container neu
@@ -474,7 +479,7 @@ docker compose logs -f</code></pre>
   <tr><td>Container Manager meldet beim Import „ungültiges Docker-Repository“</td><td>Meist wurde die ZIP statt der darin enthaltenen <code>.tar</code> gewählt, oder die Datei stammt aus einem älteren Bau im neuen OCI-Format. Die ZIP entpacken und eine aktuelle Datei verwenden (seit 2.90.0 im klassischen Format), oder per SSH laden: <code>sudo docker load -i /volume1/docker/dulyinspect-…-amd64.tar</code>.</td></tr>
   <tr><td>Suche unter <span class="pfad">Image → Registry</span> findet ghcr.io nicht</td><td>Die Suche des Container Managers funktioniert mit ghcr.io nicht. Das Image über die Compose-Datei des Projekts beziehen (Abschnitt 7.3 und 7.4).</td></tr>
   <tr><td>Container startet nicht, Protokoll zeigt <code>exec format error</code></td><td>Das Image passt nicht zum Prozessor. Das Image aus der Registry gibt es nur für Intel/AMD; auf ARM das Image selbst für <code>linux/arm64</code> bauen (Abschnitt 3.3).</td></tr>
-  <tr><td>Nach dem Update läuft weiter die alte Version</td><td>In der Compose-Datei steht <code>latest</code>, und das alte Image mit diesem Tag lag schon auf dem Gerät. Die Versionsnummer eintragen (Abschnitt 3.1) oder per SSH <code>sudo docker compose pull</code> ausführen, dann neu erstellen.</td></tr>
+  <tr><td>Nach dem Update läuft weiter die alte Version</td><td>In der Compose-Datei steht <code>latest</code>, und das alte Image mit diesem Tag lag schon auf dem Gerät. Die Versionsnummer eintragen oder <code>pull_policy: always</code> ergänzen (Abschnitt 3.1), alternativ per SSH <code>sudo docker compose pull</code> ausführen; dann neu erstellen.</td></tr>
   <tr><td>Kamera bzw. QR-Scan geht nicht, App lässt sich nicht installieren</td><td>Die App läuft ohne HTTPS. Über den Reverse Proxy mit Zertifikat aufrufen (Abschnitt 7.6).</td></tr>
   <tr><td>Änderungen anderer Prüfer erscheinen erst nach dem Neuladen</td><td>WebSocket-Kopfzeilen im Reverse Proxy fehlen (Abschnitt 7.6, Schritt 3).</td></tr>
   <tr><td>Anmeldung klappt, danach Fehler „keine Verbindung“</td><td><code>APP_URL</code> stimmt nicht mit der Adresse im Browser überein. Anpassen und Container neu erzeugen.</td></tr>
