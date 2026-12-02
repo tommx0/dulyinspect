@@ -1,0 +1,69 @@
+# Changelog
+
+Notable changes to the DulyInspect single-instance image, newest first. The version is the app
+version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD as
+`ghcr.io/tommx0/dulyinspect:<version>` and as `latest`.
+
+To update, change the image tag (or pull `latest`) and recreate the container. On the first start
+with a new version, a full backup is written before anything else starts (see README).
+
+## 2.93.1 – 2026-12-02
+
+Security update of dependencies only. No new features, no database migration.
+
+- **react-router** 8.4.0 → 8.5.3: [GHSA-2rq8-3rm6-2w8f](https://github.com/advisories/GHSA-2rq8-3rm6-2w8f)
+  (denial of service during server-side rendering) and
+  [GHSA-qhgm-jj2j-75wj](https://github.com/advisories/GHSA-qhgm-jj2j-75wj) (prototype pollution in
+  the bundled turbo-stream decoder). Not exploitable in DulyInspect: the app is a single-page app
+  without server-side rendering, and the affected code is not part of the delivered bundle.
+- **Build time only** (used while building the service worker, not shipped in the image's web app):
+  - minimatch 11.0.3 → 11.0.10:
+    [GHSA-cf2h-pxjq-68xw](https://github.com/advisories/GHSA-cf2h-pxjq-68xw),
+    [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4),
+    [GHSA-hqmv-qgp3-jx75](https://github.com/advisories/GHSA-hqmv-qgp3-jx75)
+  - glob 14.0.3 → 14.0.7: [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c).
+    glob stays on 14.x instead of 15.0.0.
+  - terser 5.51.2 → 5.51.4: [GHSA-6jpm-p5cq-9q44](https://github.com/advisories/GHSA-6jpm-p5cq-9q44)
+    (the build writes no source maps).
+- Replaces the Dependabot pull requests #2, #3 and #4. The fix is made in the app source, which
+  `sync-app.sh` copies into `app/`.
+- Documentation: the guides, README and `docker-compose.yml` describe the published ghcr.io image as
+  the recommended way for Intel/AMD. README and SECURITY.md state that DulyInspect is a spare-time
+  project with best-effort maintenance.
+
+## 2.93.0 – 2026-11-15
+
+- App: detector tree. Detector lines and detectors as a tree diagram on the element page, with
+  create, move and remove plus undo; symbols per detector type; more detector types for fire alarm
+  and intrusion alarm systems. No database migration.
+
+## 2.92.0 – 2026-11-13
+
+- App: email. A mail server can be set in the app, "Forgot password?" on the login page, status
+  email at a set interval with CSV, error log with notifications.
+- Optional mail server of the operator via `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`,
+  `SMTP_PASSWORD`, `SMTP_FROM` (`SMTP_ALLOW_PRIVATE=yes` for a server in the local network). A mail
+  key is generated once in `secrets/instance.env`.
+- Password reset links are valid for one hour.
+- New service `mail-takt`: triggers the status email once an hour.
+- New command `reset-admin`: emergency password reset when no other admin can help.
+
+## 2.91.0 – 2026-11-07
+
+- App: licence acceptance records no longer store the IP address or browser identifier (a database
+  migration drops both columns).
+- First version published on ghcr.io.
+- Workflow: actions/checkout 7.0.1 and actions/upload-artifact 7.0.2 (#1).
+
+## 2.90.0 – 2026-11-03
+
+- App is called DulyInspect.
+- Edge router: error details only in the container log, no longer in the response to the browser.
+- The image file is saved in the classic docker-archive format, which Synology Container Manager
+  can import.
+- Security policy (SECURITY.md), workflow actions pinned to commit hashes, Dependabot for actions.
+
+## 2.89.0 – 2026-11-03
+
+- First public version: frontend and all backend services in one container, all data in one
+  volume, user interface in German and English.

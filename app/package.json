@@ -1,7 +1,7 @@
 {
   "name": "tuerpruefung",
   "private": true,
-  "version": "2.93.0",
+  "version": "2.93.1",
   "packageManager": "pnpm@12.16.1",
   "type": "module",
   "scripts": {
@@ -35,7 +35,7 @@
     "qrcode": "^1.5.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router": "^8.4.0",
+    "react-router": "^8.5.3",
     "signature_pad": "^5.1.4"
   },
   "devDependencies": {
