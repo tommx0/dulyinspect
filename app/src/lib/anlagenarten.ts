@@ -151,6 +151,11 @@ const strangwert = (e: MessElement, modulwert: string) => {
   const n = zahl(feld(e, 'module_anzahl')), w = zahl(feld(e, modulwert))
   return n > 0 && w > 0 ? n * w : null
 }
+// Physikalische Adresse eines Melders (Ring-/Busadresse an der Zentrale), nur zur Information. Schlüssel nicht „adresse“:
+// die Spalte „Adresse“ gilt im Import als Melder-Nummer (src/import/elemente.ts)
+const PHYSIKALISCHE_ADRESSE: ArtFeld = { schluessel: 'phys_adresse', text: 'Physikalische Adresse', typ: 'text', einzeln: true,
+  hinweis: 'Nur zur Information, z. B. Ring- oder Busadresse an der Zentrale', spalten: ['Phys. Adresse', 'Busadresse', 'Ringadresse', 'Loopadresse'] }
+
 const deZahl = (n: number) => n.toLocaleString(gebietsschema(), { maximumFractionDigits: 1 })
 
 /** Deutsche Fassung; angezeigt wird ARTEN (übersetzt). */
@@ -218,7 +223,11 @@ export const ARTEN_DE: Record<ArtSchluessel, ArtDefinition> = {
         { schluessel: 'handfeuermelder', name: 'Handfeuermelder', kuerzel: ['hfm', 'hand', 'druckknopf', 'dkm'] },
         { schluessel: 'linienmelder', name: 'Linienmelder', kuerzel: ['linien', 'lrm', 'strahl'] },
         { schluessel: 'ansaugrauchmelder', name: 'Ansaugrauchmelder', kuerzel: ['ras', 'ansaug'] },
-        { schluessel: 'signalgeber', name: 'Signalgeber', kuerzel: ['sg', 'signal', 'sirene', 'blitz', 'akustisch'] },
+        // Signalgeber nach Art; kombiniert zuerst, damit „Blitzsirene“ nicht als Blitzleuchte gilt. Name nicht mit „Signalgeber“
+        // beginnen lassen, sonst erkennt der Import jeden Signalgeber als den ohne Angabe (am Ende der Liste)
+        { schluessel: 'signalgeber_kombi', name: 'Optoakustischer Signalgeber', kuerzel: ['optoakustisch', 'oas', 'blitzsirene', 'blitzhupe', 'kombisignalgeber'] },
+        { schluessel: 'signalgeber_akustisch', name: 'Akustischer Signalgeber', kuerzel: ['sirene', 'hupe', 'akustisch', 'ask', 'sounder', 'glocke', 'lautsprecher'] },
+        { schluessel: 'signalgeber_optisch', name: 'Optischer Signalgeber', kuerzel: ['blitz', 'blitzleuchte', 'blitzlampe', 'blitzer', 'osg', 'beacon', 'rundumleuchte'] },
         { schluessel: 'steuerung', name: 'Brandfallsteuerung', kuerzel: ['bfs', 'steuer', 'ansteuerung', 'koppler'] },
         // Weitere Melder der Brandmeldetechnik (am Ende, damit der Import die bisherigen Arten zuerst erkennt)
         { schluessel: 'flammenmelder', name: 'Flammenmelder', kuerzel: ['fm', 'flamme', 'flammen', 'uv', 'ir'] },
@@ -227,11 +236,14 @@ export const ARTEN_DE: Record<ArtSchluessel, ArtDefinition> = {
         { schluessel: 'brandgasmelder', name: 'Brandgasmelder (CO)', kuerzel: ['co', 'brandgas', 'gas', 'kohlenmonoxid'] },
         { schluessel: 'loeschanlage', name: 'Druckschalter / Strömungsmelder (Löschanlage)', kuerzel: ['druckschalter', 'strömungsmelder', 'stroemungsmelder', 'sprinkler', 'löschanlage', 'loeschanlage', 'ds'] },
         { schluessel: 'ein_ausgang', name: 'Ein-/Ausgangsmodul', kuerzel: ['eam', 'modul', 'transponder', 'eingangsmodul', 'ausgangsmodul'] },
+        // Bis 2.94.0 gab es nur „Signalgeber“: bleibt für vorhandene Melder und Listen ohne Angabe der Art
+        { schluessel: 'signalgeber', name: 'Signalgeber (Art nicht angegeben)', kuerzel: ['sg', 'signal', 'signalgeber'] },
       ],
       gruende: ['löst nicht aus', 'Prüfgas/Prüfwärme nicht erkannt', 'verschmutzt', 'beschädigt', 'Melder fehlt', 'Parallelanzeige defekt', 'sonstiger Defekt'],
       felder: [
         { schluessel: 'einbau', text: 'Eingebaut am', typ: 'datum' },
         { schluessel: 'verdeckt', text: 'In Zwischendecke / Doppelboden', typ: 'ja_nein' },
+        PHYSIKALISCHE_ADRESSE,
       ],
     },
   },
@@ -264,9 +276,10 @@ export const ARTEN_DE: Record<ArtSchluessel, ArtDefinition> = {
         { schluessel: 'sabotagekontakt', name: 'Sabotagekontakt', kuerzel: ['sabotage', 'sak'] },
         { schluessel: 'schalteinrichtung', name: 'Schalteinrichtung (Blockschloss, Schlüsselschalter)', kuerzel: ['blockschloss', 'bs', 'schlüsselschalter', 'schluesselschalter', 'schalteinrichtung'] },
         { schluessel: 'technischer_melder', name: 'Technischer Melder (Wasser, Gas, Temperatur)', kuerzel: ['wassermelder', 'gasmelder', 'technisch', 'tm', 'wasser'] },
+        { schluessel: 'rauchmelder', name: 'Rauchmelder', kuerzel: ['rm', 'om', 'orm', 'rauch', 'optisch'] },
       ],
-      gruende: ['löst nicht aus', 'Sabotageüberwachung defekt', 'Erfassungsbereich verstellt', 'beschädigt', 'Batterie schwach (Funk)', 'sonstiger Defekt'],
-      felder: [{ schluessel: 'bereich', text: 'Sicherungsbereich', typ: 'text' }],
+      gruende: ['löst nicht aus', 'Sabotageüberwachung defekt', 'Erfassungsbereich verstellt', 'beschädigt', 'verschmutzt', 'Batterie schwach (Funk)', 'sonstiger Defekt'],
+      felder: [{ schluessel: 'bereich', text: 'Sicherungsbereich', typ: 'text' }, PHYSIKALISCHE_ADRESSE],
     },
   },
   rwa: {

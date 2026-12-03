@@ -7,6 +7,19 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.94.0 – 2026-12-03
+
+Detector lists of fire alarm and intrusion alarm systems. No database migration.
+
+- **Physical address** per detector (fire alarm and intrusion alarm systems): a text field for the
+  loop or bus address at the control panel, for information only. The import reads it from a column
+  "Physikalische Adresse", "Busadresse" or "Ringadresse"; a column named only "Adresse" stays the
+  detector number.
+- **Smoke detectors in intrusion alarm systems**, with the defect reason "dirty".
+- **Sounders and beacons** of fire alarm systems split into acoustic, visual and combined
+  (sounder beacon), each with its own symbol. Existing ones are shown as "Sounder / beacon (type not
+  specified)" and can be assigned one of the three types.
+
 ## 2.93.1 – 2026-12-02
 
 Security update of dependencies only. No new features, no database migration.

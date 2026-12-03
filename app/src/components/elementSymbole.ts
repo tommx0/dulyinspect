@@ -3,8 +3,8 @@
 // meinen dasselbe Gerät. Arten ohne Eintrag zeigen nur ihre Nummer.
 import {
   AlarmSmoke, AudioWaveform, BellRing, Blinds, BrickWallShield, Cable, CircleDot, CloudFog, CloudRain, Cog, Combine, Cpu, DoorOpen, Droplets,
-  Fan, FireExtinguisher, Flame, Footprints, Gauge, Grid2x2X, Keyboard, KeyRound, Lightbulb, LockKeyhole, Magnet, MoveHorizontal, Pointer,
-  Radar, Radio, ScanLine, ShieldAlert, Siren, Thermometer, ToggleRight, Wind, WindArrowDown, type LucideIcon,
+  Fan, FireExtinguisher, Flame, Footprints, Gauge, Grid2x2X, Keyboard, KeyRound, Lightbulb, LockKeyhole, Magnet, Megaphone, MoveHorizontal, Pointer,
+  Radar, Radio, ScanLine, ShieldAlert, Siren, Thermometer, ToggleRight, Wind, WindArrowDown, Zap, type LucideIcon,
 } from 'lucide-react'
 
 const SYMBOLE: Record<string, LucideIcon> = {
@@ -16,6 +16,9 @@ const SYMBOLE: Record<string, LucideIcon> = {
   linienmelder: MoveHorizontal,
   ansaugrauchmelder: Fan,
   signalgeber: Siren,
+  signalgeber_kombi: Siren,
+  signalgeber_akustisch: Megaphone,
+  signalgeber_optisch: Zap,
   steuerung: Cpu,
   flammenmelder: Flame,
   linienwaermemelder: Cable,
@@ -78,7 +81,7 @@ const FAMILIE: Record<string, number> = {
   brandgasmelder: 2, co_melder: 2,
   multisensor: 3, kombimelder: 3,
   handfeuermelder: 4, rwa_taster: 4, ueberfallmelder: 4, lueftungstaster: 4,
-  signalgeber: 5,
+  signalgeber: 5, signalgeber_kombi: 5, signalgeber_akustisch: 5, signalgeber_optisch: 5,
   steuerung: 6, ein_ausgang: 6, bedienteil: 6, schalteinrichtung: 6, funkmodul: 6, antrieb: 6,
   loeschanlage: 7, technischer_melder: 7, wind_regen: 7,
   bewegungsmelder: 8, lichtschranke: 8, vorhangmelder: 8, trittmatte: 8,
