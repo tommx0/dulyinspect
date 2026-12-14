@@ -104,7 +104,8 @@
      "elemente": "anteil",
      "elemente_anteil": 25,
      "elemente_zyklus_monate": 12,
-     "schliesst_ein": "Inspektion"
+     "schliesst_ein": "Inspektion",
+     "einschluss_checkliste": true
     }
    ]
   },

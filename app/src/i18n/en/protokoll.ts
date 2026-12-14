@@ -197,4 +197,8 @@ export const PROTOKOLL: Record<string, string> = {
   '2. Oder den Schlüssel abtippen': '2. Or type in the key',
   'Falls die Kamera fehlt. Groß- und Kleinschreibung sind egal, die Abstände auch.': 'If there is no camera. Upper and lower case do not matter, nor do the spaces.',
   'Nicht fotografieren und nicht per E-Mail oder Nachrichtendienst weitergeben.': 'Do not photograph and do not pass on by email or messaging service.',
+  // Prüfstand übernehmen, Wartung mit Inspektion (docs/KONZEPT-MELDER-STARTSTAND-UND-KOMBITERMIN.md)
+  'Eingeschlossene Prüfart': 'Included inspection type',
+  'inkl.': 'incl.',
+  'Davon {n} laut übernommenem Prüfstand (nicht mit dieser App geprüft).': '{n} of them according to a taken-over inspection status (not inspected with this app).',
 }

@@ -2,6 +2,8 @@
 // kommen sie aus dem Gerätespeicher (simulierte Prüfung, pruefprotokollDatenLokal).
 import { ARTEN_DE, feldText, STANDARD_PRUEFART, type ArtFeld, type ArtSchluessel, type Eigenschaften } from '../lib/anlagenarten'
 import type { Punkt } from '../lib/checkliste'
+import { pruefungsPunkte } from '../lib/einschluss'
+import { letzteUebernahme } from '../lib/standUebernahme'
 import { elementVergleich, lageText, type GruppeLage } from '../lib/elemente'
 import { etagenRang } from '../lib/sortierung'
 import { imSoll, messungenFuer, messwerteLesen, type Messung } from '../lib/messwerte'
@@ -92,7 +94,7 @@ async function datei(bucket: 'fotos' | 'unterschriften', pfad: string | null | u
   return alsFoto ? fotoFuerPdf(blob) : blobZuDataUrl(blob)
 }
 
-type ElementZeile = Pick<Zeile<'anlage_element'>, 'id' | 'anlage_id' | 'gruppe' | 'nummer' | 'elementart' | 'ort' | 'code' | 'aktiv' | 'zuletzt_geprueft_am' | 'eigenschaften'>
+type ElementZeile = Pick<Zeile<'anlage_element'>, 'id' | 'anlage_id' | 'gruppe' | 'nummer' | 'elementart' | 'ort' | 'code' | 'aktiv' | 'zuletzt_geprueft_am' | 'eigenschaften' | 'stand_uebernommen'>
 
 /** Woher Antworten, Mängel, Elemente, Fotos und Dateien einer Prüfung kommen: vom Server oder (Demomodus) vom Gerät. */
 interface Quelle {
@@ -112,7 +114,7 @@ const serverQuelle: Quelle = {
   antworten: (ids) => supabase.from('antwort').select('*').in('anlagenpruefung_id', ids).then(pruefe),
   maengel: (ids) => supabase.from('mangel').select('*').in('anlage_id', ids).neq('status', 'verworfen').then(pruefe),
   elementErgebnisse: (ids) => supabase.from('element_ergebnis').select('*').in('anlagenpruefung_id', ids).limit(20000).then(pruefe),
-  elemente: (ids) => supabase.from('anlage_element').select('id, anlage_id, gruppe, nummer, elementart, ort, code, aktiv, zuletzt_geprueft_am, eigenschaften')
+  elemente: (ids) => supabase.from('anlage_element').select('id, anlage_id, gruppe, nummer, elementart, ort, code, aktiv, zuletzt_geprueft_am, eigenschaften, stand_uebernommen')
     .in('anlage_id', ids).limit(20000).then(pruefe),
   gruppen: (ids) => supabase.from('anlage_gruppe').select('anlage_id, name, gebaeude, etage').in('anlage_id', ids).limit(20000).then(pruefe),
   pruefarten: (ids) => supabase.from('pruefart').select('id, name').in('id', ids).then(pruefe),
@@ -162,7 +164,7 @@ async function logoLaden(): Promise<string | null> {
 export function elementeFuerProtokoll(
   art: string | null | undefined,
   pruefart: { elemente: string; elemente_zyklus_monate: number } | null,
-  elemente: { id: string; gruppe: string | null; nummer: string; elementart: string | null; ort: string | null; code?: string | null; aktiv: boolean; zuletzt_geprueft_am: string | null; eigenschaften?: unknown }[],
+  elemente: { id: string; gruppe: string | null; nummer: string; elementart: string | null; ort: string | null; code?: string | null; aktiv: boolean; zuletzt_geprueft_am: string | null; eigenschaften?: unknown; stand_uebernommen?: unknown }[],
   ergebnisse: { element_id: string; status: string; grund: string | null; bemerkung: string | null; messwerte?: unknown }[],
   stichtag: string,
   gruppen: GruppeLage[] = [],
@@ -191,6 +193,8 @@ export function elementeFuerProtokoll(
     teilpruefung: pruefart.elemente === 'anteil', zyklusMonate: pruefart.elemente_zyklus_monate,
     gesamt: aktiv.length,
     imZyklus: aktiv.filter((e) => e.zuletzt_geprueft_am && e.zuletzt_geprueft_am >= grenze).length,
+    // davon nur laut Vorprotokoll (übernommener Stand, nicht in der App geprüft)
+    imZyklusUebernommen: aktiv.filter((e) => e.zuletzt_geprueft_am && e.zuletzt_geprueft_am >= grenze && letzteUebernahme(e)?.tag === e.zuletzt_geprueft_am).length,
     zeilen: geprueft.map((e) => {
       const r = ergebnisVon.get(e.id)!
       const werte = messwerteLesen(r.messwerte)
@@ -209,7 +213,7 @@ export function elementeFuerProtokoll(
   }
 }
 
-const PRUEFUNG_AUSWAHL = '*, pruefart(name, elemente, elemente_zyklus_monate, schliesst_ein_id), anlage(*, anlagentyp(name, anlagenart), anlage_faelligkeit(pruefart_id, naechste_pruefung_am)), checkliste_version(version, punkte, checkliste(name))'
+const PRUEFUNG_AUSWAHL = '*, pruefart(name, elemente, elemente_zyklus_monate, schliesst_ein_id), anlage(*, anlagentyp(name, anlagenart), anlage_faelligkeit(pruefart_id, naechste_pruefung_am)), checkliste_version:checkliste_version!checkliste_version_id(version, punkte, checkliste(name)), einschluss:checkliste_version!einschluss_version_id(version, punkte, checkliste(name))'
 const pruefungenAbfrage = () => supabase.from('anlagenpruefung').select(PRUEFUNG_AUSWAHL)
 type PruefungZeile = NonNullable<Awaited<ReturnType<typeof pruefungenAbfrage>>['data']>[number]
 
@@ -261,7 +265,10 @@ async function anlagenAufbereiten(pruefungen: PruefungZeile[], o: {
   const anlagen: ProtokollAnlage[] = pruefungen.map((p) => {
     const t = p.anlage!
     const art = t.anlagentyp?.anlagenart
-    const punkte = (p.checkliste_version?.punkte ?? []) as unknown as Punkt[]
+    // Wartung mit Inspektion: die Punkte der eingeschlossenen Checkliste dahinter (src/lib/einschluss.ts)
+    const einschlussName = eingeschlossen.find((x) => x.id === p.pruefart?.schliesst_ein_id)?.name ?? tIn(o.sprache, 'Eingeschlossene Prüfart')
+    const punkte = pruefungsPunkte((p.checkliste_version?.punkte ?? []) as unknown as Punkt[],
+      p.einschluss ? { punkte: p.einschluss.punkte as unknown as Punkt[], name: einschlussName } : null)
     const punktText = (id: string | null) => (id ? punkte.find((x) => x.id === id)?.text ?? null : null)
     const alsMangel = (m: (typeof maengel)[number]): ProtokollMangel => ({
       id: m.id, stufe: m.stufe, beschreibung: m.beschreibung, punktId: m.punkt_id, punktText: punktText(m.punkt_id), status: m.status,
@@ -300,7 +307,8 @@ async function anlagenAufbereiten(pruefungen: PruefungZeile[], o: {
       elemente: elementeFuerProtokoll(art, p.pruefart, elemente.filter((e) => e.anlage_id === t.id),
         elementErgebnisse.filter((r) => r.anlagenpruefung_id === p.id), o.stichtag, gruppen.filter((g) => g.anlage_id === t.id), o.sprache),
       checkliste: p.checkliste_version
-        ? { name: p.checkliste_version.checkliste?.name ?? tIn(o.sprache, 'Checkliste'), version: p.checkliste_version.version, punkte }
+        ? { name: p.checkliste_version.checkliste?.name ?? tIn(o.sprache, 'Checkliste'), version: p.checkliste_version.version, punkte,
+          einschluss: p.einschluss ? { name: p.einschluss.checkliste?.name ?? einschlussName, version: p.einschluss.version } : null }
         : null,
       antworten: Object.fromEntries(eigeneAntworten.map((a) => [a.punkt_id, { status: a.status, zahl: a.zahl, text: a.text, bemerkung: a.bemerkung }])),
       fotosJePunkt: Object.fromEntries(eigeneAntworten.map((a) => [a.punkt_id, fotosVon(a.id)])),
@@ -488,7 +496,7 @@ async function pruefprotokollZusammenstellen(x: {
     beteiligt: mitpruefer.filter((m) => m.status === 'entfernt').map((m) => ({ ...person(m.benutzer_id, art), unterschrift: null, unterschriebenAm: null })),
   }) : undefined
   // Türanlage: Prüfpunkte aller Checklisten der Türen und der Name der Tür je Teilprüfung (für die Änderungen)
-  const punkte = istTueranlage ? teile.flatMap((t) => (t.checkliste_version?.punkte ?? []) as unknown as Punkt[]) : p.checkliste_version?.punkte
+  const punkte = istTueranlage ? teile.flatMap((t) => (t.checkliste_version?.punkte ?? []) as unknown as Punkt[]) : anlagen[0]?.checkliste?.punkte ?? p.checkliste_version?.punkte
   const tueren = istTueranlage ? new Map(anlagen.map((a) => [a.pruefungId, [a.anlage.etikett ?? tIn(sp, 'ohne Etikett'), a.anlage.bezeichnung].filter(Boolean).join(' · ')])) : undefined
 
   return {
@@ -524,15 +532,18 @@ export async function pruefprotokollDatenLokal(pruefungId: string): Promise<Prot
   const checklisten = new Map<string, string>()
   /** Zeile des Geräts in der Form der Serverabfrage (PRUEFUNG_AUSWAHL) */
   const zeile = async (q: Pruefung): Promise<PruefungZeile> => {
-    const [p, pruefart, anlage, version] = await Promise.all([
+    const [p, pruefart, anlage, version, einschluss] = await Promise.all([
       entschluesseln('anlagenpruefung', q), db.pruefarten.get(q.pruefart_id),
       db.anlagen.get(q.anlage_id).then((a) => entschluesseln('anlage', a!)),
       q.checkliste_version_id ? db.versionen.get(q.checkliste_version_id) : undefined,
+      q.einschluss_version_id ? db.versionen.get(q.einschluss_version_id) : undefined,
     ])
     const typ = await db.anlagentypen.get(anlage.anlagentyp_id)
-    if (version && !checklisten.has(version.checkliste_id)) {
-      const { data } = await supabase.from('checkliste').select('name').eq('id', version.checkliste_id).maybeSingle()
-      checklisten.set(version.checkliste_id, data?.name ?? 'Checkliste')
+    for (const v of [version, einschluss]) {
+      if (v && !checklisten.has(v.checkliste_id)) {
+        const { data } = await supabase.from('checkliste').select('name').eq('id', v.checkliste_id).maybeSingle()
+        checklisten.set(v.checkliste_id, data?.name ?? 'Checkliste')
+      }
     }
     return {
       ...p,
@@ -540,6 +551,7 @@ export async function pruefprotokollDatenLokal(pruefungId: string): Promise<Prot
       // Die nächste Fälligkeit berechnet erst der Server
       anlage: { ...anlage, anlagentyp: typ ? { name: typ.name, anlagenart: typ.anlagenart } : null, anlage_faelligkeit: [] },
       checkliste_version: version ? { version: version.version, punkte: version.punkte, checkliste: { name: checklisten.get(version.checkliste_id)! } } : null,
+      einschluss: einschluss ? { version: einschluss.version, punkte: einschluss.punkte, checkliste: { name: checklisten.get(einschluss.checkliste_id)! } } : null,
     } as unknown as PruefungZeile
   }
   const p = await zeile(roh)
@@ -608,10 +620,10 @@ export async function aenderungenLaden(pruefungId: string): Promise<Map<number, 
   const zeilen = pruefe(await supabase.from('anlagenpruefung_aenderung').select('revision, tabelle, datensatz_id, aktion, alt, neu, von, am')
     .eq('anlagenpruefung_id', pruefungId).order('am').limit(5000))
   if (!zeilen.length) return new Map()
-  const p = pruefe(await supabase.from('anlagenpruefung').select('anlage_id, anlage(anlagentyp(anlagenart)), checkliste_version(punkte)').eq('id', pruefungId).single())
+  const p = pruefe(await supabase.from('anlagenpruefung').select('anlage_id, anlage(anlagentyp(anlagenart)), pruefart(schliesst_ein_id), checkliste_version:checkliste_version!checkliste_version_id(punkte), einschluss:checkliste_version!einschluss_version_id(punkte)').eq('id', pruefungId).single())
   // Türanlage: die Änderungen betreffen ihre Türen (Teilprüfungen)
   const teile = artDefinition(p.anlage?.anlagentyp?.anlagenart).tueren
-    ? pruefe(await supabase.from('anlagenpruefung').select('id, anlage_id, anlage(etikett_id, kunden_bezeichnung), checkliste_version(punkte)').eq('teil_von_id', pruefungId))
+    ? pruefe(await supabase.from('anlagenpruefung').select('id, anlage_id, anlage(etikett_id, kunden_bezeichnung), checkliste_version:checkliste_version!checkliste_version_id(punkte)').eq('teil_von_id', pruefungId))
     : []
   const anlageIds = teile.length ? teile.map((t) => t.anlage_id) : [p.anlage_id]
   const pruefIds = teile.length ? teile.map((t) => t.id) : [pruefungId]
@@ -623,7 +635,8 @@ export async function aenderungenLaden(pruefungId: string): Promise<Map<number, 
     personen.length ? supabase.from('benutzer').select('id, name').in('id', personen).then(pruefe) : [],
   ])
   const k = aenderungKontext({
-    punkte: teile.length ? teile.flatMap((t) => (t.checkliste_version?.punkte ?? []) as unknown as Punkt[]) : p.checkliste_version?.punkte,
+    punkte: teile.length ? teile.flatMap((t) => (t.checkliste_version?.punkte ?? []) as unknown as Punkt[])
+      : pruefungsPunkte((p.checkliste_version?.punkte ?? []) as unknown as Punkt[], p.einschluss ? { punkte: p.einschluss.punkte as unknown as Punkt[], name: '' } : null),
     art: teile.length ? 'tuer' : p.anlage?.anlagentyp?.anlagenart, elemente, maengel, antworten, benutzer,
     tueren: teile.length ? new Map(teile.map((x) => [x.id, [x.anlage?.etikett_id ?? t('ohne Etikett'), x.anlage?.kunden_bezeichnung].filter(Boolean).join(' · ')])) : undefined,
   })

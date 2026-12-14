@@ -74,7 +74,7 @@ export interface ElementDefinition {
   /** Messwerte je Element in der Prüfung (Elektroprüfungen); außerhalb der Grenzwerte ist das Element defekt */
   messungen?: Messgroesse[]
   /** Spaltenüberschriften für den Import, die vor den allgemeinen gelten (z. B. „Verteiler“ → Gruppe, „Stromkreis“ → Nummer) */
-  spalten?: Partial<Record<'gruppe' | 'nummer' | 'elementart' | 'ort' | 'typ' | 'code', string[]>>
+  spalten?: Partial<Record<'gruppe' | 'nummer' | 'elementart' | 'ort' | 'typ' | 'code' | 'geprueft', string[]>>
   /** Feld „Typ“ als Auswahl (erste Option = Standard für neue Elemente) mit „Eigener Name …“; ohne Angabe Freitext „Typ / Hersteller“ */
   typ?: { text: string; optionen: string[] }
 }

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { mitErledigt, pruefartAnzeige } from '../lib/einschluss'
 import { Link, useNavigate } from 'react-router'
 import { AnsichtWahl, Badge, datum, Fehler, Kacheln, Laden, Leer, Seite } from '../components/ui'
 import { AustauschBadges } from '../components/AustauschHinweis'
@@ -18,7 +19,7 @@ import { Auswahl } from '../components/Auswahl'
 
 type AnlageRoh = {
   id: string; etikett_id: string | null; kunden_bezeichnung: string | null; gebaeude: string | null; etage: string | null
-  anlagentyp: { name: string; anlagenart: string; pruefart: { id: string; name: string; reihenfolge: number; aktiv: boolean }[] } | null
+  anlagentyp: { name: string; anlagenart: string; pruefart: { id: string; name: string; reihenfolge: number; aktiv: boolean; schliesst_ein_id: string | null; einschluss_checkliste: boolean }[] } | null
   anlage_faelligkeit: { pruefart_id: string; letzte_pruefung_am: string | null; naechste_pruefung_am: string | null }[]
   objekt: { id: string; name: string; ort: string | null; endkunde: { name: string } | null } | null
 }
@@ -27,12 +28,15 @@ type AnlageZeile = Omit<AnlageRoh, 'anlage_faelligkeit'> & {
   schluessel: string; pruefart: string | null; letzte_pruefung_am: string | null; naechste_pruefung_am: string | null
 }
 
-function zeilenJePruefart(roh: AnlageRoh[]): AnlageZeile[] {
+function zeilenJePruefart(roh: AnlageRoh[], heute: string): AnlageZeile[] {
   return roh.flatMap((an) => {
-    const arten = (an.anlagentyp?.pruefart ?? []).filter((p) => p.aktiv).sort((a, b) => a.reihenfolge - b.reihenfolge)
+    const alle = (an.anlagentyp?.pruefart ?? []).filter((p) => p.aktiv).sort((a, b) => a.reihenfolge - b.reihenfolge)
+    // Wartung mit Inspektion: die Inspektion entfällt als eigener Termin, wenn sie mit der Wartung erledigt wird
+    const weg = mitErledigt(alle, (id) => an.anlage_faelligkeit.find((x) => x.pruefart_id === id)?.naechste_pruefung_am ?? null, heute)
+    const arten = alle.filter((p) => !weg.has(p.id))
     return arten.map((p) => {
       const f = an.anlage_faelligkeit.find((x) => x.pruefart_id === p.id)
-      return { ...an, schluessel: `${an.id}:${p.id}`, pruefart: arten.length > 1 ? p.name : null,
+      return { ...an, schluessel: `${an.id}:${p.id}`, pruefart: alle.length > 1 ? (weg.has(p.schliesst_ein_id ?? '') ? pruefartAnzeige(p, alle) : p.name) : null,
         letzte_pruefung_am: f?.letzte_pruefung_am ?? null, naechste_pruefung_am: f?.naechste_pruefung_am ?? null }
     })
   })
@@ -61,10 +65,10 @@ export default function Faelligkeiten() {
   const grenze = useMemo(() => new Date(new Date(heute).getTime() + tage * 864e5).toISOString().slice(0, 10), [heute, tage])
 
   const liste = useAbfrage(() => entschluesselt('anlage', supabase.from('anlage')
-    .select('id, etikett_id, kunden_bezeichnung, gebaeude, etage, anlagentyp(name, anlagenart, pruefart(id, name, reihenfolge, aktiv)), anlage_faelligkeit(pruefart_id, letzte_pruefung_am, naechste_pruefung_am), objekt!inner(id, name, ort, aktiv, endkunde!inner(id, name, aktiv))')
+    .select('id, etikett_id, kunden_bezeichnung, gebaeude, etage, anlagentyp(name, anlagenart, pruefart(id, name, reihenfolge, aktiv, schliesst_ein_id, einschluss_checkliste)), anlage_faelligkeit(pruefart_id, letzte_pruefung_am, naechste_pruefung_am), objekt!inner(id, name, ort, aktiv, endkunde!inner(id, name, aktiv))')
     .eq('status', 'aktiv').neq('anlagentyp_id', TUERANLAGE_TYP).eq('objekt.aktiv', true).eq('objekt.endkunde.aktiv', true)
     .limit(5000)))
-  const zeilen = useMemo(() => zeilenJePruefart((liste.daten ?? []) as unknown as AnlageRoh[]), [liste.daten])
+  const zeilen = useMemo(() => zeilenJePruefart((liste.daten ?? []) as unknown as AnlageRoh[], heute), [liste.daten, heute])
 
   const objekte = useMemo(() => {
     const m = new Map<string, { objekt: NonNullable<AnlageZeile['objekt']>; anlagen: (AnlageZeile & { f: Faelligkeit })[] }>()

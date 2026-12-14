@@ -18,7 +18,7 @@ type BeispielTyp = {
   pruefarten?: BeispielPruefart[]
 }
 // schliesst_ein: Name der Prüfart desselben Typs, die mit dieser als durchgeführt gilt (z. B. Erstinstallation → Wartung)
-type BeispielPruefart = { name: string; checkliste: string; intervall_monate: number; elemente?: string; elemente_anteil?: number; elemente_zyklus_monate?: number; schliesst_ein?: string }
+type BeispielPruefart = { name: string; checkliste: string; intervall_monate: number; elemente?: string; elemente_anteil?: number; elemente_zyklus_monate?: number; schliesst_ein?: string; einschluss_checkliste?: boolean }
 type Beispiele = {
   anlagentypen: BeispielTyp[]
   checklisten: { id: string; name: string; beschreibung: string; punkte: Punkt[] }[]
@@ -66,6 +66,7 @@ export async function beispieleImportieren(): Promise<string> {
       id: ids.get(p.name), anlagentyp_id: data.id, name: p.name, intervall_monate: p.intervall_monate, checkliste_id: zuordnung.get(p.checkliste) ?? null, reihenfolge: i + 1,
       elemente: p.elemente ?? 'keine', elemente_anteil: p.elemente_anteil ?? null, elemente_zyklus_monate: p.elemente_zyklus_monate ?? 12,
       schliesst_ein_id: (p.schliesst_ein && ids.get(p.schliesst_ein)) || null,
+      einschluss_checkliste: !!p.schliesst_ein && !!p.einschluss_checkliste,
     })))
     if (ep) throw ep
     neueTypen++

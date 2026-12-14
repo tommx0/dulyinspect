@@ -1076,6 +1076,9 @@
           <tr><td><strong>alle bei jedem Termin</strong></td><td>Jede aktive Leuchte bzw. jeder Melder braucht ein Ergebnis, bevor die Anlage abgeschlossen werden kann.</td></tr>
           <tr><td><strong>Anteil je Termin</strong></td><td>Teilprüfung, z. B. 25 % der Melder je Inspektion. Dazu stellen Sie ein, wie oft jedes Element mindestens drankommen muss (z. B. alle 12 Monate). Die App schlägt bei jedem Termin die am längsten nicht geprüften vor, mindestens aber alle überfälligen.</td></tr>
         </table>
+        <h4 id="schliesst-ein">Wartung und Inspektion an einem Termin</h4>
+        <p>Hat ein Typ mehrere Prüfarten, kann eine Prüfart eine andere <strong>einschließen</strong> (Feld <span class="ui">Schließt ein</span>), z. B. die Wartung die Inspektion. Eine abgeschlossene Wartung setzt dann auch die Fälligkeit der Inspektion zurück. Mit dem Haken <span class="ui">Checkliste von „Inspektion“ in derselben Prüfung mit abfragen</span> erledigen Sie beides an einem Termin in einer Prüfung: Hinter den Punkten der Wartung stehen die Punkte der Inspektion in eigenen Abschnitten („Inspektion: Zentrale“ …), gleiche Punkte (gleicher Text) fragt die App nur einmal ab. Die Melder schlägt die App einmal vor, wie bei der Inspektion. Das Protokoll heißt „Wartung“ und nennt unter <em>Prüfgrundlage</em> beide Checklisten mit Version.</p>
+        <p>Die Auswahl beim Prüfen zeigt die Prüfart dann als „Wartung (inkl. Inspektion)“. Unter <span class="ui">Fälligkeiten</span> entfällt die Inspektion als eigener Termin, wenn die Wartung höchstens 30 Tage nach ihr fällig ist.</p>
       </div>
     </div>
 
@@ -1167,10 +1170,21 @@
         <p>Die meisten Zentralen liefern eine Leuchten- oder Melderliste als Excel oder CSV. Wählen Sie die Datei aus. Die App erkennt Spalten wie „Stromkreis“, „Meldergruppe“, „Nr“, „Art“, „Ort“ bzw. „Installationsort“ und „Typ“ sowie übliche Kürzel, etwa „RZL“ für Rettungszeichenleuchte, „OM“ für optischen Rauchmelder oder „HFM“ für Handfeuermelder. Steht die Art nur in der Typ-Spalte, wird sie dort erkannt.</p>
         <p>Bei Rauchwarnmeldern erkennt der Import außerdem die Spalten <strong>Wohnung</strong> (bzw. „WE“, „Nutzungseinheit“) und <strong>Code</strong> (auch „QR-Code“, „Herstellercode“). Der Code ist der Inhalt des QR-Aufklebers, nicht die Seriennummer als Text. Doppelte Codes in der Datei und Codes, die in der Anlage schon vergeben sind, zeigt die Vorschau als Fehler. Ein Code, der in einer anderen Anlage schon vergeben ist, lässt den Import ganz abbrechen, es wird nichts angelegt.</p>
         <p>Meldernummern wie <code>12/3</code> teilt die App selbst in Meldergruppe 12 und Melder 3 auf. Vorhandene Elemente (gleiche Gruppe und Nummer) werden übersprungen.</p>
+        <p>Eine Spalte <strong>Zuletzt geprüft</strong> (auch „Letzte Prüfung“, „Geprüft am“, „Prüfdatum“) übernimmt der Import als Prüfstand (siehe unten), auch für schon vorhandene Elemente. Wählen Sie dazu die Prüfart. Das kann nur ein Admin.</p>
         <p>Haben Sie keine fertige Liste, laden Sie mit <span class="ui">Vorlage Excel</span> oder <span class="ui">Vorlage CSV</span> eine leere Liste mit den passenden Spalten herunter. In der Excel-Vorlage wählen Sie die Art aus einer Auswahlliste.</p>
       </div>
       <figure class="ausschnitt"><img src="bilder/elemente-import.jpg" alt="Import einer Melderliste mit Vorschau"><figcaption>Melderliste importieren</figcaption></figure>
     </div>
+
+    <h4 id="stand-uebernehmen">Prüfstand übernehmen</h4>
+    <p>Erfassen Sie eine Anlage im laufenden Jahr, sind meist schon einige Melder geprüft, etwa laut Prüfprotokoll der bisherigen Firma. Ohne diese Angabe gelten alle Melder als „noch nie geprüft“, und die Teilprüfung schlägt beim ersten Termin <em>alle</em> vor. Mit <span class="ui">Prüfstand übernehmen …</span> (nur Admins) tragen Sie für ausgewählte Elemente die Prüfart, den Tag der letzten Prüfung und die Quelle ein, z. B. „Prüfprotokoll Fa. Muster vom 12.08.2026“. Sie wählen ganze Meldergruppen oder einzelne Melder.</p>
+    <ul>
+      <li>Das geht nur für Elemente, die in dieser Prüfart noch nie mit der App geprüft wurden. Das Datum darf nicht in der Zukunft und nicht weiter als den Zyklus (z. B. 12 Monate) zurück liegen.</li>
+      <li>Schließt die gewählte Prüfart eine andere ein (Wartung → Inspektion), gilt der Stand für beide.</li>
+      <li>Übernommene Elemente gelten bis zum Ende ihres Zyklus als geprüft. Die Teilprüfung schlägt zuerst die übrigen vor.</li>
+      <li>Das ist kein Prüfergebnis: Die Liste zeigt „übernommen“, das Protokoll nennt, wie viele Elemente im Zyklus nur laut übernommenem Prüfstand geprüft sind. Jede Übernahme steht im Änderungsprotokoll.</li>
+      <li>Eine Prüfung mit der App ersetzt die Übernahme. Solange das nicht geschehen ist, nehmen Sie eine Übernahme im selben Fenster mit <span class="ui">Übernahme zurücknehmen</span> zurück.</li>
+    </ul>
 
     <h3 id="anlagen-admin">Alle Anlagen und Export</h3>
     <p>Unter <span class="ui">Anlagen</span> sehen Sie alle Anlagen aller Kunden in einer Tabelle. Sie können filtern (Suche, Kunde, Typ, aktiv/stillgelegt) und per Klick auf die Spaltenköpfe sortieren. Die Liste zeigt auch offene Mängel je Anlage. <span class="ui">Export Excel</span> bzw. <span class="ui">Export CSV</span> lädt die gefilterten Anlagen mit allen Daten herunter, bei mehreren Arten auch mit Art und Anlagendaten. Bei Anlagen mit Leuchten oder Meldern führt der Knopf in der Typ-Spalte direkt zur Elementliste.</p>
@@ -1470,11 +1484,11 @@
       <tr><td><strong>Geprüft wird</strong></td><td>die Anlage mit Zentrale, Energieversorgung, Alarmierung, Brandfallsteuerungen und Feuerwehr-Peripherie</td></tr>
       <tr><td><strong>Besondere Stammdaten</strong></td><td>Anzahl Meldergruppen · Aufschaltung zur Feuerwehr (Übertragungseinrichtung) · Feuerwehr-Schlüsseldepot · Feuerwehr-Bedienfeld · Feuerwehr-Anzeigetableau · Laufkarten · Standort Betriebsbuch</td></tr>
       <tr><td><strong>Elemente</strong></td><td><strong>Melder</strong> je <strong>Meldergruppe</strong>: Rauch-, Wärme-, Multisensor-, Linien- und Ansaugrauchmelder, Handfeuermelder, akustische, optische und optoakustische Signalgeber, Brandfallsteuerungen, jeweils mit physikalischer Adresse (nur zur Information). Nummern wie „12/3“ werden beim Import aufgeteilt.</td></tr>
-      <tr><td><strong>Vorlagen</strong></td><td>„Brandmeldeanlage (DIN 14675)“ mit <em>Inspektion</em> (alle 3 Monate, 25 % der Melder je Termin, jeder Melder mindestens alle 12 Monate) und <em>Wartung</em> (jährlich, Zentrale, Energieversorgung, Alarmierung, Steuerungen; schließt die Inspektion ein und prüft wie sie 25 % der Melder).</td></tr>
+      <tr><td><strong>Vorlagen</strong></td><td>„Brandmeldeanlage (DIN 14675)“ mit <em>Inspektion</em> (alle 3 Monate, 25 % der Melder je Termin, jeder Melder mindestens alle 12 Monate) und <em>Wartung</em> (jährlich, Zentrale, Energieversorgung, Alarmierung, Steuerungen; schließt die Inspektion ein, fragt ihre Checkliste mit ab und prüft wie sie 25 % der Melder).</td></tr>
       <tr><td><strong>Regelwerke</strong></td><td>DIN 14675, DIN VDE 0833-1 und -2, DIN 14661/14662</td></tr>
       <tr><td><strong>Sachkunde</strong></td><td>In der Regel Fachfirma bzw. Fachkraft nach DIN 14675. Tragen Sie den Nachweis bei den Benutzern ein und schalten Sie bei Bedarf „nur mit gültiger Sachkunde prüfen“ ein.</td></tr>
     </table>
-    <p>Mit der Teilprüfung kommt jeder Melder einmal im Jahr dran, ohne dass Sie das selbst nachhalten müssen. Die App schlägt bei jeder Inspektion die am längsten nicht geprüften Melder vor. Das Protokoll zeigt, wie viele Melder in den letzten 12 Monaten geprüft wurden.</p>
+    <p>Mit der Teilprüfung kommt jeder Melder einmal im Jahr dran, ohne dass Sie das selbst nachhalten müssen. Die App schlägt bei jeder Inspektion die am längsten nicht geprüften Melder vor. Das Protokoll zeigt, wie viele Melder in den letzten 12 Monaten geprüft wurden. Wurden vor der Erfassung schon Melder geprüft, <a href="#stand-uebernehmen">übernehmen Sie deren Prüfstand</a>, dann kommt beim ersten Termin nur der Rest dran. Die Wartung erledigt die Inspektion im selben Termin mit (<a href="#schliesst-ein">Wartung und Inspektion an einem Termin</a>).</p>
 
     <h3 id="art-ema">Alarmanlagen</h3>
     <table>

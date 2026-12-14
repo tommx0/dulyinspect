@@ -104,9 +104,12 @@ export async function gemeinsamAbgleichen(pruefungId: string) {
   const bezuege = [...antworten.map((a) => a.id), ...maengel.map((m) => m.id)]
   const fotos = bezuege.length ? await supabase.from('foto').select('*').in('bezug_id', bezuege).then(pruefe) : []
   // Die Checkliste der Prüfung muss auf dem Gerät sein (sie kann inzwischen archiviert sein)
-  if (p.checkliste_version_id && !(await db.versionen.get(p.checkliste_version_id))) {
-    const v = await supabase.from('checkliste_version').select('*').eq('id', p.checkliste_version_id).maybeSingle()
-    if (v.data) await db.versionen.put(v.data)
+  // (auch die eingeschlossene Checkliste einer Wartung mit Inspektion)
+  for (const vid of [p.checkliste_version_id, p.einschluss_version_id]) {
+    if (vid && !(await db.versionen.get(vid))) {
+      const v = await supabase.from('checkliste_version').select('*').eq('id', vid).maybeSingle()
+      if (v.data) await db.versionen.put(v.data)
+    }
   }
 
   await db.transaction('rw', [db.antworten, db.elementErgebnisse, db.maengel, db.fotos, db.outbox], async () => {

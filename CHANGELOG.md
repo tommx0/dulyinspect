@@ -7,6 +7,22 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.95.0 – 2026-12-14
+
+Detectors of fire alarm systems recorded mid-cycle, and maintenance with inspection in one visit.
+Includes a database migration (applied automatically on the first start, after the backup).
+
+- **Take over the test status of detectors** (administrators): for detectors already tested before
+  the system was recorded, for example according to the previous contractor's report. Choose the
+  test type, the date and the source, and tick groups or single detectors. The 25 % rule then
+  suggests the untested detectors first. Detector list, tree and test report mark the status as
+  "taken over"; the next test in the app replaces it, until then it can be undone. The detector import
+  reads a column "Zuletzt geprüft" (last tested).
+- **Maintenance including inspection**: a test type that "includes" another one can also ask the
+  other type's checklist in the same test (fire alarm template: maintenance includes inspection).
+  The report names both checklists with their versions; the due list shows the inspection only once
+  if the maintenance is due at most 30 days later.
+
 ## 2.94.0 – 2026-12-03
 
 Detector lists of fire alarm and intrusion alarm systems. No database migration.

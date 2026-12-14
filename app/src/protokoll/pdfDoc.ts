@@ -249,7 +249,8 @@ function elementeInhalt(e: ProtokollElemente): Content[] {
       + (e.teilpruefung ? ` ${tIn(sp, '(Teilprüfung: {n} von {gesamt})', { n: e.zeilen.length, gesamt: e.gesamt })}` : '') + '.', fontSize: 9 },
   ]
   if (e.teilpruefung || e.zeilen.length < e.gesamt) {
-    inhalt.push({ text: tIn(sp, 'Stand aller {name}: {n} von {gesamt} in den letzten {monate} Monaten geprüft.', { name: mehrzahl, n: e.imZyklus, gesamt: e.gesamt, monate: e.zyklusMonate }), fontSize: 9,
+    inhalt.push({ text: tIn(sp, 'Stand aller {name}: {n} von {gesamt} in den letzten {monate} Monaten geprüft.', { name: mehrzahl, n: e.imZyklus, gesamt: e.gesamt, monate: e.zyklusMonate })
+      + (e.imZyklusUebernommen ? ' ' + tIn(sp, 'Davon {n} laut übernommenem Prüfstand (nicht mit dieser App geprüft).', { n: e.imZyklusUebernommen }) : ''), fontSize: 9,
       bold: e.imZyklus < e.gesamt, color: e.imZyklus < e.gesamt ? FARBE.gelb : undefined })
   }
   if (e.zeilen.length) {
@@ -315,7 +316,8 @@ export function einzelInhalt(d: ProtokollDaten, t: ProtokollAnlage, mitUnterschr
         ? [kopfZelle(tIn(sp, 'Vermerkt von')), personZeile(t.pruefer), kopfZelle(tIn(sp, 'Vermerkt am')), zeitDe(t.beendetAm)]
         // Tür einer Türanlage: wer an ihr erfasst hat (die Teilprüfung trägt den Hauptprüfer)
         : [kopfZelle(tIn(sp, 'Prüfer')), (t.geprueftVon?.length ? t.geprueftVon : [t.pruefer]).map(personZeile).join('; '), kopfZelle(tIn(sp, 'Geprüft am')), zeitDe(t.beendetAm)],
-      [kopfZelle(tIn(sp, 'Prüfgrundlage')), [t.anlage.pruefart, t.checkliste ? `${t.checkliste.name}, ${tIn(sp, 'Version')} ${t.checkliste.version}` : '–'].filter(Boolean).join(': '),
+      [kopfZelle(tIn(sp, 'Prüfgrundlage')), [t.anlage.pruefart, t.checkliste ? `${t.checkliste.name}, ${tIn(sp, 'Version')} ${t.checkliste.version}`
+        + (t.checkliste.einschluss ? `; ${tIn(sp, 'inkl.')} ${t.checkliste.einschluss.name}, ${tIn(sp, 'Version')} ${t.checkliste.einschluss.version}` : '') : '–'].filter(Boolean).join(': '),
         kopfZelle(tIn(sp, 'Nächste Prüfung')), datumDe(t.anlage.naechstePruefung)],
     ], [80, '*', 80, '*'], false)
   // QR-Code und Nummer des Etiketts der Anlage rechts neben den Anlagendaten (Papier scannen → Anlage in der App öffnen)

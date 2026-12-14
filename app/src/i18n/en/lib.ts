@@ -746,4 +746,7 @@ export const LIB: Record<string, string> = {
   'Herstelljahr': 'Year of manufacture',
   'Nächste Druckbehälterprüfung / Instandsetzung': 'Next pressure vessel test / overhaul',
   'Laut Behälter bzw. Herstellerangabe (Dauerdrucklöscher, CO₂-Flaschen); gespeichert wird der Monatsletzte': 'As stated on the container or by the manufacturer (stored-pressure extinguishers, CO₂ cylinders); the last day of the month is saved',
+  // Prüfstand übernehmen, Wartung mit Inspektion (docs/KONZEPT-MELDER-STARTSTAND-UND-KOMBITERMIN.md)
+  'Datum „{wert}“ nicht lesbar (TT.MM.JJJJ)': 'Date “{wert}” not readable (DD.MM.YYYY)',
+  '{pruefart} (inkl. {eingeschlossen})': '{pruefart} (incl. {eingeschlossen})',
 }

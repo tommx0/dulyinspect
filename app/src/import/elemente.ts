@@ -5,7 +5,7 @@ import { melderCodeLesen } from '../lib/melderCode'
 import { t } from '../lib/sprache'
 import type { Tabelle } from './tabelle'
 
-export type ElementFeld = 'gruppe' | 'nummer' | 'elementart' | 'ort' | 'typ' | 'code'
+export type ElementFeld = 'gruppe' | 'nummer' | 'elementart' | 'ort' | 'typ' | 'code' | 'geprueft'
 
 const SYNONYME: Record<ElementFeld, string[]> = {
   gruppe: ['stromkreis', 'kreis', 'sk', 'endstromkreis', 'gruppe', 'meldergruppe', 'linie', 'mg', 'rauchabschnitt', 'abschnitt', 'wohnung', 'whg', 'nutzungseinheit', 'einheit'],
@@ -15,12 +15,14 @@ const SYNONYME: Record<ElementFeld, string[]> = {
   typ: ['typ', 'leuchtentyp', 'hersteller', 'modell', 'fabrikat', 'artikel'],
   // Inhalt des Aufklebers (QR-Code), nicht die Seriennummer als Text
   code: ['code', 'qr code', 'qrcode', 'herstellercode', 'melder code', 'meldercode', 'aufkleber'],
+  // Tag der letzten Prüfung laut Vorprotokoll: wird als Prüfstand übernommen (src/lib/standUebernahme.ts)
+  geprueft: ['zuletzt geprüft', 'zuletzt geprueft', 'letzte prüfung', 'letzte pruefung', 'geprüft am', 'geprueft am', 'prüfdatum', 'pruefdatum'],
 }
 
 // Englische Überschriften (Vorlagen aus der englischen Oberfläche)
 const ENGLISCH: Record<ElementFeld, string[]> = {
   gruppe: ['group', 'zone'], nummer: ['number', 'no'], elementart: ['kind', 'category'], ort: ['location'],
-  typ: ['type', 'manufacturer', 'model'], code: [],
+  typ: ['type', 'manufacturer', 'model'], code: [], geprueft: ['last tested', 'last test', 'tested on'],
 }
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9äöüß]+/g, ' ').trim()
@@ -96,7 +98,10 @@ export function elementartErkennen(text: string, def: ElementDefinition): string
 }
 
 export type NeuesElement = { gruppe: string | null; nummer: string; elementart: string | null; ort: string | null; typ: string | null; code?: string | null; eigenschaften?: Eigenschaften }
-export type ElementZeile = { zeile: number; status: 'neu' | 'vorhanden' | 'fehler'; grund?: string; element?: NeuesElement }
+/** `geprueftAm`: Tag der letzten Prüfung aus der Datei (JJJJ-MM-TT), wird nach dem Anlegen als Prüfstand übernommen */
+export type ElementZeile = { zeile: number; status: 'neu' | 'vorhanden' | 'fehler'; grund?: string; element?: NeuesElement; geprueftAm?: string
+  /** Vorhandenes Element (Gruppe und Nummer), für das die Datei einen Prüfstand mitbringt */
+  vorhanden?: { gruppe: string | null; nummer: string } }
 
 /** Zeilen prüfen: Nummer nötig, Doppelte (Gruppe + Nummer) in Datei und Anlage erkennen. */
 export function elementZeilen(tabelle: Tabelle, spalten: ElementSpalten, def: ElementDefinition,
@@ -117,7 +122,12 @@ export function elementZeilen(tabelle: Tabelle, spalten: ElementSpalten, def: El
     const teile = def.nummerMitGruppe && !gruppe ? nummer.match(/^(\d+)\s*\/\s*(\d+)$/) : null
     if (teile) { gruppe = teile[1]; nummer = teile[2] }
     const k = schluessel(gruppe, nummer)
-    if (bekannt.has(k)) return { zeile: nr, status: 'vorhanden', grund: t('{element} {nummer} gibt es schon', { element: def.einzahl, nummer }) }
+    const geprueftText = wert(z, 'geprueft')
+    const geprueftAm = geprueftText ? eigenschaftLesen({ schluessel: 'geprueft', text: '', typ: 'datum' }, geprueftText) as string | undefined : undefined
+    if (geprueftText && !geprueftAm) return { zeile: nr, status: 'fehler', grund: t('Datum „{wert}“ nicht lesbar (TT.MM.JJJJ)', { wert: geprueftText }) }
+    // Vorhandene bleiben, wie sie sind; ein Datum aus der Datei kann trotzdem als Prüfstand übernommen werden
+    if (bekannt.has(k)) return { zeile: nr, status: 'vorhanden', grund: t('{element} {nummer} gibt es schon', { element: def.einzahl, nummer }),
+      ...(geprueftAm ? { geprueftAm, vorhanden: { gruppe, nummer } } : {}) }
     if (inDatei.has(k)) return { zeile: nr, status: 'fehler', grund: t('doppelt in der Datei (wie Zeile {zeile})', { zeile: inDatei.get(k) }) }
     // Code des Aufklebers (nur bei Arten mit Codes): eigene Melder-Etiketten in einheitlicher Schreibweise, sonst unverändert
     const codeText = def.codes ? wert(z, 'code') : ''
@@ -142,6 +152,7 @@ export function elementZeilen(tabelle: Tabelle, spalten: ElementSpalten, def: El
       element: { gruppe, nummer, elementart,
         ort: wert(z, 'ort') || null, typ: wert(z, 'typ') || null, ...(def.codes ? { code } : {}),
         ...(Object.keys(eigenschaften).length ? { eigenschaften } : {}) },
+      ...(geprueftAm ? { geprueftAm } : {}),
     }
   })
 }

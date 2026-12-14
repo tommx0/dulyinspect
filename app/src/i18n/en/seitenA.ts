@@ -674,4 +674,15 @@ export const SEITENA: Record<string, string> = {
   'Drehstromkreis 400 V': 'Three-phase circuit 400 V',
   'Verbraucher (fest angeschlossen)': 'Load (permanently connected)',
   'Strang mit Leistungsoptimierern': 'String with power optimisers',
+  // Prüfstand übernehmen, Wartung mit Inspektion (docs/KONZEPT-MELDER-STARTSTAND-UND-KOMBITERMIN.md)
+  'Die Spalte „zuletzt geprüft“ übernimmt nur ein Admin.': 'Only an admin can take over the “last inspected” column.',
+  'Import {datei}': 'Import {datei}',
+  'Nicht übernommen: {gruende}': 'Not taken over: {gruende}',
+  'Prüfstand für {n} {elemente} übernommen.': 'Inspection status taken over for {n} {elemente}.',
+  'Prüfstand übernehmen': 'Take over inspection status',
+  'Prüfstand übernehmen …': 'Take over inspection status …',
+  '{n} Zeilen mit „zuletzt geprüft“: Prüfstand übernehmen für': '{n} rows with “last inspected”: take over inspection status for',
+  'übernommen': 'taken over',
+  'Checkliste von „{eingeschlossen}“ in derselben Prüfung mit abfragen': 'Also ask the checklist of “{eingeschlossen}” in the same inspection',
+  'Ein Termin, ein Protokoll: Die Punkte erscheinen in eigenen Abschnitten hinter den Punkten dieser Prüfart, gleiche Punkte nur einmal.': 'One visit, one report: the items appear in their own sections after the items of this inspection type, identical items only once.',
 }

@@ -31,6 +31,8 @@ export interface AustauschPruefart {
   elemente_zyklus_monate: number
   /** Name der Prüfart desselben Typs, die mit dieser als durchgeführt gilt */
   schliesst_ein: string | null
+  /** Checkliste der eingeschlossenen Prüfart mit abfragen (fehlt in älteren Dateien) */
+  einschluss_checkliste?: boolean
   aktiv: boolean
 }
 export interface AustauschTyp {
@@ -75,7 +77,7 @@ const gleicherInhalt = (a: { punkte: unknown; abschnitte: unknown }, b: { punkte
 type DbCheckliste = { id: string; name: string; beschreibung: string | null; checkliste_version: Version[] }
 type DbPruefart = {
   id: string; name: string; intervall_monate: number; checkliste_id: string | null; elemente: string; elemente_anteil: number | null
-  elemente_zyklus_monate: number; schliesst_ein_id: string | null; aktiv: boolean; reihenfolge: number
+  elemente_zyklus_monate: number; schliesst_ein_id: string | null; einschluss_checkliste: boolean; aktiv: boolean; reihenfolge: number
 }
 type DbTyp = { id: string; name: string; anlagenart: string; kategorie: AustauschTyp['kategorie']; mehrpersonenpruefung: boolean; aktiv: boolean; pruefart: DbPruefart[] }
 
@@ -95,7 +97,7 @@ function alsTyp(ty: DbTyp, listenName: Map<string, string>): AustauschTyp {
     pruefarten: pa.map((p) => ({
       name: p.name, intervall_monate: p.intervall_monate, checkliste: (p.checkliste_id && listenName.get(p.checkliste_id)) || null,
       elemente: p.elemente as AustauschPruefart['elemente'], elemente_anteil: p.elemente_anteil, elemente_zyklus_monate: p.elemente_zyklus_monate,
-      schliesst_ein: (p.schliesst_ein_id && paName.get(p.schliesst_ein_id)) || null, aktiv: p.aktiv,
+      schliesst_ein: (p.schliesst_ein_id && paName.get(p.schliesst_ein_id)) || null, einschluss_checkliste: p.einschluss_checkliste, aktiv: p.aktiv,
     })),
   }
 }
@@ -122,7 +124,7 @@ export async function checklistenExportieren(ids?: string[], versionId?: string)
 /** Anlagentypen mit Prüfarten auslesen, die verwendeten Checklisten kommen mit; ohne `ids` alle (ohne den festen Typ der Türanlagen). */
 export async function typenExportieren(ids?: string[]): Promise<AustauschDatei> {
   let abfrage = supabase.from('anlagentyp')
-    .select('id, name, anlagenart, kategorie, mehrpersonenpruefung, aktiv, pruefart(id, name, intervall_monate, checkliste_id, elemente, elemente_anteil, elemente_zyklus_monate, schliesst_ein_id, aktiv, reihenfolge)')
+    .select('id, name, anlagenart, kategorie, mehrpersonenpruefung, aktiv, pruefart(id, name, intervall_monate, checkliste_id, elemente, elemente_anteil, elemente_zyklus_monate, schliesst_ein_id, einschluss_checkliste, aktiv, reihenfolge)')
     .neq('id', TUERANLAGE_TYP)
   if (ids) abfrage = abfrage.in('id', ids)
   const { data, error } = await abfrage
@@ -277,6 +279,7 @@ export async function austauschImportieren(d: AustauschDatei): Promise<ImportBer
       id: ids.get(p.name.trim()), anlagentyp_id: typId, name: p.name.trim(), intervall_monate: p.intervall_monate, checkliste_id: checkliste, reihenfolge,
       elemente: p.elemente, elemente_anteil: p.elemente === 'anteil' ? p.elemente_anteil : null, elemente_zyklus_monate: p.elemente_zyklus_monate ?? 12,
       schliesst_ein_id: (p.schliesst_ein && ids.get(p.schliesst_ein.trim())) || null, aktiv: p.aktiv ?? true,
+      einschluss_checkliste: !!p.schliesst_ein && !!p.einschluss_checkliste,
     }
   }
 

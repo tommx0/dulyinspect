@@ -3,6 +3,7 @@
 // Elemente lassen sich per Ziehen in eine andere Gruppe verschieben und mit Entf entfernen; jede Änderung lässt sich
 // rückgängig machen. Logik: src/lib/elementBaum.ts.
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { letzteUebernahme } from '../lib/standUebernahme'
 import {
   DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
   type Announcements, type CollisionDetection, type DragEndEvent, type DragStartEvent,
@@ -701,7 +702,8 @@ function ElementTafel({ e, def, k, mangel, elementText, onAendern, onBearbeiten,
       <label>{t(def.ort ?? 'Ort')}
         <input defaultValue={e.ort ?? ''} disabled={k.gesperrt} placeholder={t('z. B. Flur 1. OG')} onBlur={(ev) => onAendern('ort', ev.currentTarget.value)} onKeyDown={enter} />
       </label>
-      <p className="text-xs text-slate-500">{t('Zuletzt geprüft')}: {e.zuletzt_geprueft_am ? datum(e.zuletzt_geprueft_am) : t('noch nie')}</p>
+      <p className="text-xs text-slate-500">{t('Zuletzt geprüft')}: {e.zuletzt_geprueft_am ? datum(e.zuletzt_geprueft_am) : t('noch nie')}
+        {e.zuletzt_geprueft_am && letzteUebernahme(e)?.tag === e.zuletzt_geprueft_am && ` (${t('übernommen: {quelle}', { quelle: letzteUebernahme(e)!.quelle })})`}</p>
       <div className="flex flex-wrap gap-2 pt-1">
         <button type="button" className="btn-sekundaer !px-3 !py-1.5" onClick={onBearbeiten}><Pencil className="size-4" aria-hidden />{t('Alle Felder …')}</button>
         {e.aktiv && (

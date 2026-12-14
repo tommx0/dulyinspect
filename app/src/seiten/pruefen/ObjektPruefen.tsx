@@ -1,5 +1,6 @@
 // Prüfen in einem Objekt: alle Anlagen mit ihrem Stand (fällig, in Prüfung, heute geprüft). Jede Anlage wird für sich
 // geprüft und abgeschlossen; die Türen des Objekts gemeinsam in seiner Türanlage (docs/KONZEPT-TUERANLAGE.md).
+import { pruefartAnzeige } from '../../lib/einschluss'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -487,7 +488,7 @@ export default function ObjektPruefen() {
                 onClick={() => { const w = pruefartWahl; setPruefartWahl(null); void oeffnen(w.anlage, w.erfassung, p.id) }}>
                 <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-akzent-hell text-marke" aria-hidden><PruefartSymbol name={p.name} className="size-5" /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">{p.name}</span>
+                  <span className="block font-semibold">{pruefartAnzeige(p, pruefartWahl.auswahl)}</span>
                   <span className="block text-xs text-slate-500">{p.intervall_monate === 1 ? t('alle 1 Monate') : t('alle {n} Monate', { n: p.intervall_monate })}</span>
                 </span>
                 <Weiter />

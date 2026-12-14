@@ -93,10 +93,20 @@ async function pruefungVorbereiten(anlage: Anlage, pruefartId?: string): Promise
   return { pruefart, version }
 }
 
+/**
+ * Freigegebene Version der Checkliste, die eine Prüfart mit abfragt (Wartung mit den Punkten der Inspektion,
+ * pruefart.einschluss_checkliste). Der Server setzt sie beim Beginn ebenso, wenn das Gerät sie nicht mitbringt.
+ */
+export async function einschlussVersion(pruefart: Pruefart): Promise<Version | undefined> {
+  if (!pruefart.einschluss_checkliste || !pruefart.schliesst_ein_id) return undefined
+  return freigegebeneVersion(await db.pruefarten.get(pruefart.schliesst_ein_id))
+}
+
 /** Türanlagen prüfen ohne eigene Checkliste (`version` null); ihre Türen werden als Teilprüfungen mit ihren Checklisten geprüft. */
-function neuePruefung(id: string, sessionId: string | null, anlage: Anlage, ich: string, pruefart: Pruefart, version: Version | null, erfassung: 'scan' | 'manuell'): Pruefung {
+function neuePruefung(id: string, sessionId: string | null, anlage: Anlage, ich: string, pruefart: Pruefart, version: Version | null, erfassung: 'scan' | 'manuell', einschluss?: Version): Pruefung {
   return {
     id, session_id: sessionId, anlage_id: anlage.id, pruefer_id: ich, checkliste_version_id: version?.id ?? null, pruefart_id: pruefart.id, erfassung,
+    einschluss_version_id: einschluss?.id ?? null,
     erfasst_offline: false, status: 'in_pruefung', nicht_geprueft_grund: null, duplikat_von: null, duplikat_geklaert: false,
     ergebnis_auto: null, ergebnis: null, ergebnis_begruendung: null, begonnen_am: jetzt(), beendet_am: null,
     letzte_aktivitaet: jetzt(), erstellt_am: jetzt(), geaendert_am: jetzt(), urspruenglicher_pruefer_id: null, uebernommen_am: null,
@@ -466,7 +476,7 @@ export async function elementAnlegen(anlageId: string, felder: Pick<Element, 'nu
   const ich = await meineId()
   const e: Element = {
     id: uuid(), anlage_id: anlageId, gruppe: null, elementart: null, ort: null, typ: null, code: null, eigenschaften: {}, aktiv: true,
-    zuletzt_geprueft_am: null, geprueft_je_pruefart: {}, erstellt_am: jetzt(), geaendert_am: jetzt(), erstellt_von: ich, ...felder,
+    zuletzt_geprueft_am: null, geprueft_je_pruefart: {}, stand_uebernommen: {}, erstellt_am: jetzt(), geaendert_am: jetzt(), erstellt_von: ich, ...felder,
   }
   await db.transaction('rw', [db.elemente, db.outbox], async () => {
     await db.elemente.add(e)
@@ -665,7 +675,7 @@ async function laufendeFinden(anlage: Anlage, ich: string): Promise<{ eigene?: P
 async function neuBeginnen(anlage: Anlage, ich: string, pruefart: Pruefart, version: Version | null, erfassung: 'scan' | 'manuell'): Promise<OeffnenErgebnis> {
   const lesen = async () => (await db.pruefungen.where('anlage_id').equals(anlage.id).toArray()).filter((p) => !p.session_id && laeuft(p))
   const id = uuid()
-  const neu = neuePruefung(id, null, anlage, ich, pruefart, version, erfassung)
+  const neu = neuePruefung(id, null, anlage, ich, pruefart, version, erfassung, await einschlussVersion(pruefart))
 
   // Demomodus: wie offline nur auf dem Gerät beginnen (die Outbox wird nie übertragen)
   if (navigator.onLine && !demoSperreAktiv()) {
@@ -1001,13 +1011,15 @@ export async function duplikatAufloesen(gueltigId: string) {
 
 /** Prüfung vom Server auf dieses Gerät holen (z. B. zum Ansehen einer Prüfung eines Kollegen), samt Objekt und Checkliste. */
 export async function pruefungLaden(id: string) {
-  const { data, error } = await supabase.from('anlagenpruefung').select('checkliste_version_id, anlage(objekt_id)').eq('id', id).maybeSingle()
+  const { data, error } = await supabase.from('anlagenpruefung').select('checkliste_version_id, einschluss_version_id, anlage(objekt_id)').eq('id', id).maybeSingle()
   if (error) throw error
   if (!data) return
   if (data.anlage) await objektHerunterladen(data.anlage.objekt_id)
-  if (data.checkliste_version_id && !(await db.versionen.get(data.checkliste_version_id))) {
-    const v = await supabase.from('checkliste_version').select('*').eq('id', data.checkliste_version_id).maybeSingle()
-    if (v.data) await db.versionen.put(v.data)
+  for (const vid of [data.checkliste_version_id, data.einschluss_version_id]) {
+    if (vid && !(await db.versionen.get(vid))) {
+      const v = await supabase.from('checkliste_version').select('*').eq('id', vid).maybeSingle()
+      if (v.data) await db.versionen.put(v.data)
+    }
   }
   await eigenePruefungLaden(id)
 }

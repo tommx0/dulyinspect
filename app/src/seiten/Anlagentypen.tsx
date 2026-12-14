@@ -160,10 +160,12 @@ type PruefartEntwurf = {
   schluessel: string
   /** Schlüssel der eingeschlossenen Prüfart ('' = keine) */
   schliesst_ein: string
+  /** Checkliste der eingeschlossenen Prüfart mit abfragen (Wartung mit den Punkten der Inspektion) */
+  einschluss_checkliste: boolean
   name: string; intervall_monate: string; checkliste_id: string
   elemente: string; elemente_anteil: string; elemente_zyklus_monate: string
 }
-const NEUE_PRUEFART = { schliesst_ein: '', intervall_monate: '12', checkliste_id: '', elemente: 'keine', elemente_anteil: '25', elemente_zyklus_monate: '12' }
+const NEUE_PRUEFART = { schliesst_ein: '', einschluss_checkliste: false, intervall_monate: '12', checkliste_id: '', elemente: 'keine', elemente_anteil: '25', elemente_zyklus_monate: '12' }
 
 function TypFormular({ typ, vorlage, arten, standardArt, checklisten, onAbbrechen, onGespeichert }: {
   typ: Typ | null
@@ -182,7 +184,7 @@ function TypFormular({ typ, vorlage, arten, standardArt, checklisten, onAbbreche
     // Kopie: neue Kennungen statt IDs, „schließt ein“ zeigt auf die Kennungen der Kopie
     const kennung = new Map(aktive.map((p) => [p.id, typ ? p.id : crypto.randomUUID()]))
     return aktive.map((p) => ({
-      id: typ ? p.id : undefined, schluessel: kennung.get(p.id)!, schliesst_ein: (p.schliesst_ein_id && kennung.get(p.schliesst_ein_id)) || '',
+      id: typ ? p.id : undefined, schluessel: kennung.get(p.id)!, schliesst_ein: (p.schliesst_ein_id && kennung.get(p.schliesst_ein_id)) || '', einschluss_checkliste: p.einschluss_checkliste,
       name: p.name, intervall_monate: String(p.intervall_monate), checkliste_id: p.checkliste_id ?? '',
       elemente: p.elemente, elemente_anteil: String(p.elemente_anteil ?? 25), elemente_zyklus_monate: String(p.elemente_zyklus_monate),
     }))
@@ -254,6 +256,16 @@ function TypFormular({ typ, vorlage, arten, standardArt, checklisten, onAbbreche
                   })}
                 </span>
               )}
+              {p.schliesst_ein && (
+                <span className="mt-2 flex items-start gap-2 font-normal">
+                  <input type="checkbox" className="mt-1" checked={p.einschluss_checkliste} onChange={(e) => aendern(i, { einschluss_checkliste: e.target.checked })} />
+                  <span>{t('Checkliste von „{eingeschlossen}“ in derselben Prüfung mit abfragen', {
+                    eingeschlossen: pruefarten.find((x) => x.schluessel === p.schliesst_ein)?.name || t('der eingeschlossenen Prüfart'),
+                  })}
+                    <span className="block text-xs text-slate-500">{t('Ein Termin, ein Protokoll: Die Punkte erscheinen in eigenen Abschnitten hinter den Punkten dieser Prüfart, gleiche Punkte nur einmal.')}</span>
+                  </span>
+                </span>
+              )}
             </label>
           )}
         </div>
@@ -290,6 +302,7 @@ function TypFormular({ typ, vorlage, arten, standardArt, checklisten, onAbbreche
       elemente: elementDef ? p.elemente : 'keine',
       elemente_anteil: elementDef && p.elemente === 'anteil' ? Number(p.elemente_anteil) : null,
       elemente_zyklus_monate: Number(p.elemente_zyklus_monate) || 12,
+      einschluss_checkliste: !!p.schliesst_ein && p.einschluss_checkliste,
     }))
     // Neue Prüfarten erst anlegen: „schließt ein“ kann nur auf gespeicherte Prüfarten zeigen
     const idJeSchluessel = new Map<string, string>()

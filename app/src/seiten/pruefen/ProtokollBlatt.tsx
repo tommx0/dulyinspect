@@ -72,7 +72,7 @@ const zeit = (d: string) => new Date(d).toLocaleString(gebietsschema(), { dateSt
 const ERGEBNIS_FARBE: Record<Ampel, string> = { gruen: 'border-green-700 text-green-700', gelb: 'border-amber-700 text-amber-700', rot: 'border-red-700 text-red-700' }
 
 export function ProtokollBlatt({
-  pruefung, anlage, typName, typArt, pruefart, version, abschnitte, antworten, neueMaengel, altMaengel, altEntscheidungen, ergebnis,
+  pruefung, anlage, typName, typArt, pruefart, version, einschluss, abschnitte, antworten, neueMaengel, altMaengel, altEntscheidungen, ergebnis,
   pruefer, nummer, abgeschlossen, teilVon, elemente, elementDef, elementListe = [], nurLesen, darfAltmaengel, onSetze, onAnlagendaten, children,
 }: {
   pruefung: Pruefung
@@ -82,6 +82,8 @@ export function ProtokollBlatt({
   pruefart?: Pruefart
   /** Version der Checkliste */
   version: number
+  /** Mit abgefragte Checkliste der eingeschlossenen Prüfart (Wartung inkl. Inspektion) */
+  einschluss?: { name: string; version: number } | null
   /** Sichtbare Prüfpunkte je Abschnitt, mit den Wirkungen dieser Prüfung */
   abschnitte: [string, Punkt[]][]
   antworten: Record<string, Antwort>
@@ -156,7 +158,8 @@ export function ProtokollBlatt({
     ]),
     [nichtGeprueft ? t('Vermerkt von') : t('Prüfer'), pruefer],
     [nichtGeprueft ? t('Vermerkt am') : t('Geprüft am'), pruefung.beendet_am ? zeit(pruefung.beendet_am) : t('läuft seit {zeit}', { zeit: zeit(pruefung.begonnen_am) })],
-    [t('Prüfgrundlage'), [pruefart?.name, t('Checkliste Version {version}', { version })].filter(Boolean).join(': ')],
+    [t('Prüfgrundlage'), [pruefart?.name, t('Checkliste Version {version}', { version })].filter(Boolean).join(': ')
+      + (einschluss ? `; ${t('inkl. {pruefart} v{version}', { pruefart: einschluss.name, version: einschluss.version })}` : '')],
     [t('Nächste Prüfung'), abgeschlossen ? datum(anlage.naechste_pruefung_am) : t('wird beim Abschluss berechnet')],
   ]
 

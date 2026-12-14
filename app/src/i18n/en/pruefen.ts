@@ -585,4 +585,6 @@ export const PRUEFEN: Record<string, string> = {
   'ohne Unterschrift': 'without signature',
   'außerhalb': 'out of range',
   'Eintragen …': 'Enter …',
+  // Prüfstand übernehmen, Wartung mit Inspektion (docs/KONZEPT-MELDER-STARTSTAND-UND-KOMBITERMIN.md)
+  'inkl. {pruefart} v{version}': 'incl. {pruefart} v{version}',
 }

@@ -300,4 +300,12 @@ export const SERVER: Record<string, string> = {
   'Bitte mindestens einen Empfänger angeben': 'Please enter at least one recipient',
   'interner Fehler': 'internal error',
   'Ungültige Schwelle': 'Invalid threshold',
+  // Prüfstand übernehmen, Wartung mit Inspektion (docs/KONZEPT-MELDER-STARTSTAND-UND-KOMBITERMIN.md)
+  'Nur Admins können einen Prüfstand übernehmen': 'Only admins can take over an inspection status',
+  'Nur Admins können einen übernommenen Prüfstand zurücknehmen': 'Only admins can undo a taken-over inspection status',
+  'Prüfart nicht gefunden': 'Inspection type not found',
+  'Das Datum der Prüfung darf nicht in der Zukunft liegen': 'The inspection date must not be in the future',
+  'Das Datum liegt mehr als {n} Monate zurück: Die Elemente wären ohnehin fällig': 'The date is more than {n} months ago: the components would be due anyway',
+  'Bitte die Quelle angeben (z. B. Prüfprotokoll vom …)': 'Please enter the source (e.g. inspection report of …)',
+  'Die Prüfart gehört nicht zum Anlagentyp dieser Elemente': 'The inspection type does not belong to the system type of these components',
 }

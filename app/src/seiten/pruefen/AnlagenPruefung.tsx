@@ -42,6 +42,7 @@ import { TueranlagePruefung } from './TueranlagePruefung'
 import { Auswahl } from '../../components/Auswahl'
 import { usePruefAnsicht } from '../../lib/ansicht'
 import { ProtokollBlatt, PruefAnsichtWahl } from './ProtokollBlatt'
+import { pruefungsPunkte } from '../../lib/einschluss'
 
 const heute = () => new Date().toISOString().slice(0, 10)
 
@@ -98,6 +99,9 @@ export default function AnlagenPruefung() {
     const fotosJe = new Map<string, number>()
     for (const f of fotos) fotosJe.set(f.bezug_id, (fotosJe.get(f.bezug_id) ?? 0) + 1)
     const pruefart = await db.pruefarten.get(pruefung.pruefart_id)
+    // Wartung mit Inspektion: Punkte der eingeschlossenen Checkliste (src/lib/einschluss.ts)
+    const einschlussVersion = pruefung.einschluss_version_id ? await db.versionen.get(pruefung.einschluss_version_id) : undefined
+    const einschlussName = pruefart?.schliesst_ein_id ? (await db.pruefarten.get(pruefart.schliesst_ein_id))?.name : undefined
     const [elemente, elementErgebnisse, gruppen] = await Promise.all([
       db.elemente.where('anlage_id').equals(pruefung.anlage_id).toArray(),
       db.elementErgebnisse.where('anlagenpruefung_id').equals(pid).toArray(),
@@ -112,7 +116,7 @@ export default function AnlagenPruefung() {
     // an Dexie entschlüsseln
     const [pruefungKlar, anlageKlar, objektTaKlar] = await Promise.all([
       entschluesseln('anlagenpruefung', pruefung), entschluesseln('anlage', anlage), entschluesseln('objekt', objektTa)])
-    return { pruefung: pruefungKlar, anlage: anlageKlar, tueranlageText: tueranlage ? tueranlageName(objektTaKlar?.name) : undefined, version, antworten, maengel, mitpruefer, gruppe, abgelehnt, typMehr: !!(typTa ?? typ)?.mehrpersonenpruefung, typName: typ?.name, typArt: typ?.anlagenart, vorhandene, pruefart, fotosJe, namen, elemente, elementErgebnisse, gruppen, haupt, teilStand }
+    return { pruefung: pruefungKlar, anlage: anlageKlar, tueranlageText: tueranlage ? tueranlageName(objektTaKlar?.name) : undefined, version, antworten, maengel, mitpruefer, gruppe, abgelehnt, typMehr: !!(typTa ?? typ)?.mehrpersonenpruefung, typName: typ?.name, typArt: typ?.anlagenart, vorhandene, pruefart, einschlussVersion, einschlussName, fotosJe, namen, elemente, elementErgebnisse, gruppen, haupt, teilStand }
   }, [pid])
 
   // Nicht auf dem Gerät oder Prüfung eines Kollegen: vollständigen Stand vom Server holen (nur ansehen)
@@ -146,7 +150,10 @@ export default function AnlagenPruefung() {
     return () => { clearInterval(t); ende() }
   }, [online, gemeinsam, pid])
 
-  const punkte = useMemo(() => ((d?.version?.punkte ?? []) as unknown as Punkt[]), [d?.version])
+  const hauptVersion = d?.version, einVersion = d?.einschlussVersion, einName = d?.einschlussName
+  const punkte = useMemo(() => pruefungsPunkte((hauptVersion?.punkte ?? []) as unknown as Punkt[],
+    einVersion ? { punkte: einVersion.punkte as unknown as Punkt[], name: einName ?? t('Eingeschlossene Prüfart') } : null),
+  [hauptVersion, einVersion, einName])
   const antwortJe = useMemo(() => Object.fromEntries((d?.antworten ?? []).map((a) => [a.punkt_id, a])), [d?.antworten])
 
   if (!d) return <Laden />
@@ -381,7 +388,7 @@ export default function AnlagenPruefung() {
             <PruefartChip name={d.pruefart?.name} />
           </div>
         </div>
-        <div className="text-slate-500">{d.typName} · {t('Checkliste v{version}', { version: version.version })}{anlage.letzte_pruefung_am ? ` · ${t('zuletzt geprüft {datum}', { datum: datum(anlage.letzte_pruefung_am) })}` : ''}</div>
+        <div className="text-slate-500">{d.typName} · {t('Checkliste v{version}', { version: version.version })}{d.einschlussVersion ? ` · ${t('inkl. {pruefart} v{version}', { pruefart: d.einschlussName ?? '', version: d.einschlussVersion.version })}` : ''}{anlage.letzte_pruefung_am ? ` · ${t('zuletzt geprüft {datum}', { datum: datum(anlage.letzte_pruefung_am) })}` : ''}</div>
         {/* Bestand (Rauchwarnmelder, Geräte): keine Stammdaten, nur die Elemente */}
         {!istBestandArt(d.typArt) && <>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 pt-1" data-anlagendaten>
@@ -565,6 +572,7 @@ export default function AnlagenPruefung() {
 
       {protokoll ? (
         <ProtokollBlatt pruefung={pruefung} anlage={anlage} typName={d.typName} typArt={d.typArt} pruefart={d.pruefart} version={version.version}
+          einschluss={d.einschlussVersion ? { name: d.einschlussName ?? '', version: d.einschlussVersion.version } : null}
           abschnitte={nachAbschnitt(punkte.filter((p) => istSichtbar(p, werte, punkte)).map((p) => wirksam(p, werte, punkte)))}
           antworten={antwortJe} neueMaengel={neueMaengel} altMaengel={altMaengel} altEntscheidungen={altEntscheidungen}
           ergebnis={pruefung.status === 'in_pruefung' ? ergebnis : pruefung.ergebnis ?? 'gruen'}

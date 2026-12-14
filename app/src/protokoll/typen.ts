@@ -88,7 +88,8 @@ export interface ProtokollAnlage {
   }
   /** Elemente der Anlage (z. B. Leuchten) mit Ergebnis dieser Prüfung; null, wenn die Prüfart keine Elemente prüft */
   elemente: ProtokollElemente | null
-  checkliste: { name: string; version: number; punkte: Punkt[] } | null
+  /** `einschluss`: Checkliste der eingeschlossenen Prüfart, deren Punkte mit abgefragt wurden (Wartung inkl. Inspektion) */
+  checkliste: { name: string; version: number; punkte: Punkt[]; einschluss?: { name: string; version: number } | null } | null
   antworten: Record<string, { status: 'io' | 'nio' | 'entfaellt' | null; zahl: number | null; text: string | null; bemerkung: string | null }>
   fotosJePunkt: Record<string, string[]>
   neueMaengel: ProtokollMangel[]
@@ -109,6 +110,8 @@ export interface ProtokollElemente {
   gesamt: number
   /** davon innerhalb des Zyklus geprüft (Stand beim Erstellen des Protokolls) */
   imZyklus: number
+  /** davon nur laut Vorprotokoll übernommen (src/lib/standUebernahme.ts) */
+  imZyklusUebernommen?: number
   zeilen: { gruppe: string | null; nummer: string; art: string | null; ort: string | null; /** Code des Aufklebers (nur Arten mit Codes) und sein QR-Code (data:-URL) */ code?: string | null; codeQr?: string | null; status: 'io' | 'defekt' | 'nicht_zugaenglich'; grund: string | null; bemerkung: string | null
     /** Nur Arten mit Messungen: je Spalte aus `messungen` der Wert, null = Messung gilt für dieses Element nicht */
     messwerte?: Record<string, ProtokollMesswert | null> }[]

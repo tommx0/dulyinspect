@@ -68,13 +68,13 @@ isOneToOne: false
                   ]
                 },"anlage_element": {
                   Row: {
-                    "aktiv": boolean,"anlage_id": string,"code": string | null,"eigenschaften": NonNullable<Json>,"elementart": string | null,"erstellt_am": string,"erstellt_von": string | null,"geaendert_am": string,"geprueft_je_pruefart": NonNullable<Json>,"gruppe": string | null,"id": string,"nummer": string,"ort": string | null,"typ": string | null,"zuletzt_geprueft_am": string | null
+                    "aktiv": boolean,"anlage_id": string,"code": string | null,"eigenschaften": NonNullable<Json>,"elementart": string | null,"erstellt_am": string,"erstellt_von": string | null,"geaendert_am": string,"geprueft_je_pruefart": NonNullable<Json>,"gruppe": string | null,"id": string,"nummer": string,"ort": string | null,"stand_uebernommen": NonNullable<Json>,"typ": string | null,"zuletzt_geprueft_am": string | null
                   }
                   Insert: {
-                    "aktiv"?: boolean,"anlage_id": string,"code"?: string | null,"eigenschaften"?: NonNullable<Json>,"elementart"?: string | null,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"geprueft_je_pruefart"?: NonNullable<Json>,"gruppe"?: string | null,"id"?: string,"nummer": string,"ort"?: string | null,"typ"?: string | null,"zuletzt_geprueft_am"?: string | null
+                    "aktiv"?: boolean,"anlage_id": string,"code"?: string | null,"eigenschaften"?: NonNullable<Json>,"elementart"?: string | null,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"geprueft_je_pruefart"?: NonNullable<Json>,"gruppe"?: string | null,"id"?: string,"nummer": string,"ort"?: string | null,"stand_uebernommen"?: NonNullable<Json>,"typ"?: string | null,"zuletzt_geprueft_am"?: string | null
                   }
                   Update: {
-                    "aktiv"?: boolean,"anlage_id"?: string,"code"?: string | null,"eigenschaften"?: NonNullable<Json>,"elementart"?: string | null,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"geprueft_je_pruefart"?: NonNullable<Json>,"gruppe"?: string | null,"id"?: string,"nummer"?: string,"ort"?: string | null,"typ"?: string | null,"zuletzt_geprueft_am"?: string | null
+                    "aktiv"?: boolean,"anlage_id"?: string,"code"?: string | null,"eigenschaften"?: NonNullable<Json>,"elementart"?: string | null,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"geprueft_je_pruefart"?: NonNullable<Json>,"gruppe"?: string | null,"id"?: string,"nummer"?: string,"ort"?: string | null,"stand_uebernommen"?: NonNullable<Json>,"typ"?: string | null,"zuletzt_geprueft_am"?: string | null
                   }
                   Relationships: [
                     {
@@ -156,13 +156,13 @@ isOneToOne: false
                   ]
                 },"anlagenpruefung": {
                   Row: {
-                    "abgeschlossen_am": string | null,"altmaengel": NonNullable<Json>,"anlage_id": string,"beendet_am": string | null,"begonnen_am": string,"checkliste_version_id": string | null,"duplikat_geklaert": boolean,"duplikat_von": string | null,"erfasst_offline": boolean,"erfassung": Database["public"]['Enums']["erfassung"],"ergebnis": Database["public"]['Enums']["ampel"] | null,"ergebnis_auto": Database["public"]['Enums']["ampel"] | null,"ergebnis_begruendung": string | null,"erstellt_am": string,"geaendert_am": string,"id": string,"kunde_name": string | null,"kunde_unterschrift": string | null,"kunde_unterschrift_am": string | null,"letzte_aktivitaet": string,"nicht_geprueft_grund": string | null,"protokoll_nr": string | null,"pruefart_id": string,"pruefer_id": string,"revision": number,"session_id": string | null,"status": Database["public"]['Enums']["pruefung_status"],"teil_von_id": string | null,"uebernommen_am": string | null,"unterschrift": string | null,"unterschrift_am": string | null,"urspruenglicher_pruefer_id": string | null
+                    "abgeschlossen_am": string | null,"altmaengel": NonNullable<Json>,"anlage_id": string,"beendet_am": string | null,"begonnen_am": string,"checkliste_version_id": string | null,"duplikat_geklaert": boolean,"duplikat_von": string | null,"einschluss_version_id": string | null,"erfasst_offline": boolean,"erfassung": Database["public"]['Enums']["erfassung"],"ergebnis": Database["public"]['Enums']["ampel"] | null,"ergebnis_auto": Database["public"]['Enums']["ampel"] | null,"ergebnis_begruendung": string | null,"erstellt_am": string,"geaendert_am": string,"id": string,"kunde_name": string | null,"kunde_unterschrift": string | null,"kunde_unterschrift_am": string | null,"letzte_aktivitaet": string,"nicht_geprueft_grund": string | null,"protokoll_nr": string | null,"pruefart_id": string,"pruefer_id": string,"revision": number,"session_id": string | null,"status": Database["public"]['Enums']["pruefung_status"],"teil_von_id": string | null,"uebernommen_am": string | null,"unterschrift": string | null,"unterschrift_am": string | null,"urspruenglicher_pruefer_id": string | null
                   }
                   Insert: {
-                    "abgeschlossen_am"?: string | null,"altmaengel"?: NonNullable<Json>,"anlage_id": string,"beendet_am"?: string | null,"begonnen_am"?: string,"checkliste_version_id"?: string | null,"duplikat_geklaert"?: boolean,"duplikat_von"?: string | null,"erfasst_offline"?: boolean,"erfassung": Database["public"]['Enums']["erfassung"],"ergebnis"?: Database["public"]['Enums']["ampel"] | null,"ergebnis_auto"?: Database["public"]['Enums']["ampel"] | null,"ergebnis_begruendung"?: string | null,"erstellt_am"?: string,"geaendert_am"?: string,"id"?: string,"kunde_name"?: string | null,"kunde_unterschrift"?: string | null,"kunde_unterschrift_am"?: string | null,"letzte_aktivitaet"?: string,"nicht_geprueft_grund"?: string | null,"protokoll_nr"?: string | null,"pruefart_id": string,"pruefer_id": string,"revision"?: number,"session_id"?: string | null,"status"?: Database["public"]['Enums']["pruefung_status"],"teil_von_id"?: string | null,"uebernommen_am"?: string | null,"unterschrift"?: string | null,"unterschrift_am"?: string | null,"urspruenglicher_pruefer_id"?: string | null
+                    "abgeschlossen_am"?: string | null,"altmaengel"?: NonNullable<Json>,"anlage_id": string,"beendet_am"?: string | null,"begonnen_am"?: string,"checkliste_version_id"?: string | null,"duplikat_geklaert"?: boolean,"duplikat_von"?: string | null,"einschluss_version_id"?: string | null,"erfasst_offline"?: boolean,"erfassung": Database["public"]['Enums']["erfassung"],"ergebnis"?: Database["public"]['Enums']["ampel"] | null,"ergebnis_auto"?: Database["public"]['Enums']["ampel"] | null,"ergebnis_begruendung"?: string | null,"erstellt_am"?: string,"geaendert_am"?: string,"id"?: string,"kunde_name"?: string | null,"kunde_unterschrift"?: string | null,"kunde_unterschrift_am"?: string | null,"letzte_aktivitaet"?: string,"nicht_geprueft_grund"?: string | null,"protokoll_nr"?: string | null,"pruefart_id": string,"pruefer_id": string,"revision"?: number,"session_id"?: string | null,"status"?: Database["public"]['Enums']["pruefung_status"],"teil_von_id"?: string | null,"uebernommen_am"?: string | null,"unterschrift"?: string | null,"unterschrift_am"?: string | null,"urspruenglicher_pruefer_id"?: string | null
                   }
                   Update: {
-                    "abgeschlossen_am"?: string | null,"altmaengel"?: NonNullable<Json>,"anlage_id"?: string,"beendet_am"?: string | null,"begonnen_am"?: string,"checkliste_version_id"?: string | null,"duplikat_geklaert"?: boolean,"duplikat_von"?: string | null,"erfasst_offline"?: boolean,"erfassung"?: Database["public"]['Enums']["erfassung"],"ergebnis"?: Database["public"]['Enums']["ampel"] | null,"ergebnis_auto"?: Database["public"]['Enums']["ampel"] | null,"ergebnis_begruendung"?: string | null,"erstellt_am"?: string,"geaendert_am"?: string,"id"?: string,"kunde_name"?: string | null,"kunde_unterschrift"?: string | null,"kunde_unterschrift_am"?: string | null,"letzte_aktivitaet"?: string,"nicht_geprueft_grund"?: string | null,"protokoll_nr"?: string | null,"pruefart_id"?: string,"pruefer_id"?: string,"revision"?: number,"session_id"?: string | null,"status"?: Database["public"]['Enums']["pruefung_status"],"teil_von_id"?: string | null,"uebernommen_am"?: string | null,"unterschrift"?: string | null,"unterschrift_am"?: string | null,"urspruenglicher_pruefer_id"?: string | null
+                    "abgeschlossen_am"?: string | null,"altmaengel"?: NonNullable<Json>,"anlage_id"?: string,"beendet_am"?: string | null,"begonnen_am"?: string,"checkliste_version_id"?: string | null,"duplikat_geklaert"?: boolean,"duplikat_von"?: string | null,"einschluss_version_id"?: string | null,"erfasst_offline"?: boolean,"erfassung"?: Database["public"]['Enums']["erfassung"],"ergebnis"?: Database["public"]['Enums']["ampel"] | null,"ergebnis_auto"?: Database["public"]['Enums']["ampel"] | null,"ergebnis_begruendung"?: string | null,"erstellt_am"?: string,"geaendert_am"?: string,"id"?: string,"kunde_name"?: string | null,"kunde_unterschrift"?: string | null,"kunde_unterschrift_am"?: string | null,"letzte_aktivitaet"?: string,"nicht_geprueft_grund"?: string | null,"protokoll_nr"?: string | null,"pruefart_id"?: string,"pruefer_id"?: string,"revision"?: number,"session_id"?: string | null,"status"?: Database["public"]['Enums']["pruefung_status"],"teil_von_id"?: string | null,"uebernommen_am"?: string | null,"unterschrift"?: string | null,"unterschrift_am"?: string | null,"urspruenglicher_pruefer_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -182,6 +182,12 @@ isOneToOne: false
       columns: ["duplikat_von"]
 isOneToOne: false
       referencedRelation: "anlagenpruefung"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "anlagenpruefung_einschluss_version_id_fkey"
+      columns: ["einschluss_version_id"]
+isOneToOne: false
+      referencedRelation: "checkliste_version"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "anlagenpruefung_pruefart_id_fkey"
@@ -796,13 +802,13 @@ isOneToOne: false
                   ]
                 },"pruefart": {
                   Row: {
-                    "aktiv": boolean,"anlagentyp_id": string,"checkliste_id": string | null,"elemente": string,"elemente_anteil": number | null,"elemente_zyklus_monate": number,"erstellt_am": string,"erstellt_von": string | null,"geaendert_am": string,"id": string,"intervall_monate": number,"name": string,"reihenfolge": number,"schliesst_ein_id": string | null
+                    "aktiv": boolean,"anlagentyp_id": string,"checkliste_id": string | null,"einschluss_checkliste": boolean,"elemente": string,"elemente_anteil": number | null,"elemente_zyklus_monate": number,"erstellt_am": string,"erstellt_von": string | null,"geaendert_am": string,"id": string,"intervall_monate": number,"name": string,"reihenfolge": number,"schliesst_ein_id": string | null
                   }
                   Insert: {
-                    "aktiv"?: boolean,"anlagentyp_id": string,"checkliste_id"?: string | null,"elemente"?: string,"elemente_anteil"?: number | null,"elemente_zyklus_monate"?: number,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"id"?: string,"intervall_monate"?: number,"name": string,"reihenfolge"?: number,"schliesst_ein_id"?: string | null
+                    "aktiv"?: boolean,"anlagentyp_id": string,"checkliste_id"?: string | null,"einschluss_checkliste"?: boolean,"elemente"?: string,"elemente_anteil"?: number | null,"elemente_zyklus_monate"?: number,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"id"?: string,"intervall_monate"?: number,"name": string,"reihenfolge"?: number,"schliesst_ein_id"?: string | null
                   }
                   Update: {
-                    "aktiv"?: boolean,"anlagentyp_id"?: string,"checkliste_id"?: string | null,"elemente"?: string,"elemente_anteil"?: number | null,"elemente_zyklus_monate"?: number,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"id"?: string,"intervall_monate"?: number,"name"?: string,"reihenfolge"?: number,"schliesst_ein_id"?: string | null
+                    "aktiv"?: boolean,"anlagentyp_id"?: string,"checkliste_id"?: string | null,"einschluss_checkliste"?: boolean,"elemente"?: string,"elemente_anteil"?: number | null,"elemente_zyklus_monate"?: number,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"id"?: string,"intervall_monate"?: number,"name"?: string,"reihenfolge"?: number,"schliesst_ein_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -998,6 +1004,12 @@ isOneToOne: false
                            },
 "element_stand_nachtragen":
 { Args: { "p_anlage_id"?: string }; Returns: undefined
+                           },
+"elemente_stand_uebernehmen":
+{ Args: { "p_element_ids": (string)[],"p_pruefart_id": string,"p_quelle": string,"p_tag": string }; Returns: number
+                           },
+"elemente_stand_zuruecknehmen":
+{ Args: { "p_element_ids": (string)[],"p_pruefart_id": string }; Returns: number
                            },
 "ersteinrichtung_offen":
 { Args: Record<PropertyKey, never>; Returns: boolean

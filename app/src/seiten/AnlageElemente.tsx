@@ -9,6 +9,9 @@ import { eigenschaftenAusWerten, eigenschaftenStart, ersteFreieKnopf, eigenschaf
 import { Formular, type FeldDef } from '../components/Formular'
 import { useGruppeAuswahl } from '../components/GruppeAuswahl'
 import { GruppenVerwalten } from '../components/GruppenVerwalten'
+import { StandUebernehmen } from '../components/StandUebernehmen'
+import { letzteUebernahme, uebernahmePruefarten } from '../lib/standUebernahme'
+import { Auswahl } from '../components/Auswahl'
 import { Badge, datum, Dialog, Fehler, Laden, Leer, Seite } from '../components/ui'
 import { istBestandArt } from '../lib/bestand'
 import { artDefinition, feldText, type Eigenschaften } from '../lib/anlagenarten'
@@ -36,18 +39,24 @@ export default function AnlageElemente() {
   const [fehler, setFehler] = useState('')
   const [stillgelegte, setStillgelegte] = useState(false)
   const [mehrere, setMehrere] = useState(false)
+  const [uebernehmen, setUebernehmen] = useState(false)
+  const [importPruefartWahl, setImportPruefart] = useState('')
   // Baumdiagramm (Gruppen und Elemente zum Anlegen und Ändern) oder Tabelle; die Wahl gilt für alle Anlagen
   const [ansicht, setAnsichtZustand] = useState<'baum' | 'liste'>(() => (localStorage.getItem('ansicht:elemente') === 'liste' ? 'liste' : 'baum'))
   const setAnsicht = (a: 'baum' | 'liste') => { localStorage.setItem('ansicht:elemente', a); setAnsichtZustand(a) }
 
   const anlage = useAbfrage(() => entschluesselt('anlage', supabase.from('anlage')
-    .select('id, etikett_id, kunden_bezeichnung, objekt_id, objekt(id, name), anlagentyp(name, anlagenart)').eq('id', id).single()), [id])
+    .select('id, etikett_id, kunden_bezeichnung, objekt_id, anlagentyp_id, objekt(id, name), anlagentyp(name, anlagenart)').eq('id', id).single()), [id])
   const elemente = useAbfrage(() => supabase.from('anlage_element').select('*').eq('anlage_id', id).limit(20000), [id])
   // Offene Mängel je Element: bei der nächsten Prüfung nachzuprüfen
   const maengel = useAbfrage(() => entschluesselt('mangel', supabase.from('mangel').select('element_id, stufe, beschreibung, status, erstellt_am')
     .eq('anlage_id', id).not('element_id', 'is', null).in('status', ['offen', 'behoben']).limit(20000)), [id])
   const mangelJe = useMemo(() => new Map((maengel.daten ?? []).map((m) => [m.element_id!, m])), [maengel.daten])
   const def = artDefinition(anlage.daten?.anlagentyp?.anlagenart).elemente
+  // Prüfarten des Typs: für „Prüfstand übernehmen“
+  const typId = anlage.daten?.anlagentyp_id
+  const pruefarten = useAbfrage(() => supabase.from('pruefart').select('id, name, elemente, intervall_monate, elemente_zyklus_monate, reihenfolge')
+    .eq('anlagentyp_id', typId ?? '00000000-0000-0000-0000-000000000000').eq('aktiv', true), [typId])
   const liste = useMemo(() => ((elemente.daten ?? []) as Element[]).filter((e) => stillgelegte || e.aktiv).sort(elementVergleich),
     [elemente.daten, stillgelegte])
   // Typen / Hersteller, die in der Anlage schon vorkommen: Auswahl beim Erfassen (bei Rauchwarnmeldern ist die Anlage das Objekt)
@@ -141,12 +150,34 @@ export default function AnlageElemente() {
 
   const importieren = async () => {
     const neu = importDatei!.zeilen.filter((z) => z.status === 'neu').map((z) => ({ ...z.element!, anlage_id: id }))
-    const { error } = await supabase.from('anlage_element').insert(neu)
+    const { data: angelegt, error } = neu.length
+      ? await supabase.from('anlage_element').insert(neu).select('id, gruppe, nummer')
+      : { data: [], error: null }
     if (error) {
       const code = error.code === '23505' && error.message.includes('anlage_element_code')
       return setFehler(t('Import abgebrochen, es wurde nichts angelegt: {grund}', { grund: code ? t('Ein Code aus der Datei gehört schon zu einem aktiven Melder (auch in einer anderen Anlage).') : fehlertext(error) }))
     }
-    setMeldung(t('{n} {elemente} angelegt.', { n: neu.length, elemente: mehrzahl }))
+    const meldungen = neu.length ? [t('{n} {elemente} angelegt.', { n: neu.length, elemente: mehrzahl })] : []
+    // Prüfstand aus der Spalte „zuletzt geprüft“ übernehmen (neue und vorhandene Elemente), je Datum ein Aufruf
+    if (importStand.length && importPruefart && istAdmin) {
+      const schluessel = (g: string | null, n: string) => `${(g ?? '').trim().toLowerCase()}|${n.trim().toLowerCase()}`
+      const idVon = new Map([...aktive, ...(angelegt ?? [])].map((e) => [schluessel(e.gruppe, e.nummer), e.id]))
+      const jeTag = new Map<string, string[]>()
+      for (const z of importStand) {
+        const eid = idVon.get(z.element ? schluessel(z.element.gruppe, z.element.nummer) : schluessel(z.vorhanden!.gruppe, z.vorhanden!.nummer))
+        if (eid) jeTag.set(z.geprueftAm!, [...(jeTag.get(z.geprueftAm!) ?? []), eid])
+      }
+      let n = 0
+      const probleme: string[] = []
+      for (const [tag, ids] of jeTag) {
+        const r = await supabase.rpc('elemente_stand_uebernehmen', { p_element_ids: ids, p_pruefart_id: importPruefart, p_tag: tag, p_quelle: t('Import {datei}', { datei: importDatei!.name }) })
+        if (r.error) probleme.push(`${datum(tag)}: ${tMeldung(fehlertext(r.error))}`)
+        else n += r.data ?? 0
+      }
+      meldungen.push(t('Prüfstand für {n} {elemente} übernommen.', { n, elemente: mehrzahl }))
+      if (probleme.length) setFehler(t('Nicht übernommen: {gruende}', { gruende: probleme.join(' · ') }))
+    }
+    setMeldung(meldungen.join(' '))
     setImportDatei(null)
     neuLaden()
   }
@@ -204,9 +235,14 @@ export default function AnlageElemente() {
   const dateiName = `${def.mehrzahl}_${a.etikett_id ?? a.kunden_bezeichnung ?? 'Anlage'}`
 
   const neuZahl = importDatei?.zeilen.filter((z) => z.status === 'neu').length ?? 0
+  // Zeilen mit „zuletzt geprüft“ (neue und vorhandene Elemente)
+  const importStand = (importDatei?.zeilen ?? []).filter((z) => z.geprueftAm && (z.status === 'neu' || z.vorhanden))
+  const standArten = uebernahmePruefarten(pruefarten.daten ?? [])
+  const importPruefart = importPruefartWahl || standArten.vorgabe?.id || ''
 
   return (
     <Seite titel={titel} zurueck={zurueck} aktionen={<>
+      {istAdmin && <button className="btn-sekundaer" {...demoKnopf()} onClick={() => setUebernehmen(true)}>{t('Prüfstand übernehmen …')}</button>}
       <button className="btn-sekundaer" onClick={() => setMehrere(true)}>{t('Mehrere {elemente} anlegen …', { elemente: mehrzahl })}</button>
       <button className="btn-primaer" {...demoKnopf()} onClick={() => setDialog('neu')}>+ {einzahl}</button>
     </>}>
@@ -260,7 +296,15 @@ export default function AnlageElemente() {
             <ul className="max-h-40 overflow-auto text-xs text-slate-600">
               {importDatei.zeilen.filter((z) => z.status !== 'neu').map((z) => <li key={z.zeile}>{t('Zeile {n}:', { n: z.zeile })} {z.grund}</li>)}
             </ul>
-            <button className="btn-primaer" disabled={neuZahl === 0} onClick={() => void importieren()}>{t('{n} {elemente} anlegen', { n: neuZahl, elemente: mehrzahl })}</button>
+            {importStand.length > 0 && (istAdmin && standArten.liste.length ? (
+              <label className="block max-w-md text-sm">{t('{n} Zeilen mit „zuletzt geprüft“: Prüfstand übernehmen für', { n: importStand.length })}
+                <Auswahl value={importPruefart} onChange={(e) => setImportPruefart(e.target.value)}>
+                  {standArten.liste.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </Auswahl>
+              </label>
+            ) : <p className="text-sm text-slate-600">{t('Die Spalte „zuletzt geprüft“ übernimmt nur ein Admin.')}</p>)}
+            <button className="btn-primaer" disabled={neuZahl === 0 && !(importStand.length && istAdmin)} onClick={() => void importieren()}>
+              {neuZahl === 0 ? t('Prüfstand übernehmen') : t('{n} {elemente} anlegen', { n: neuZahl, elemente: mehrzahl })}</button>
           </div>
         )}
       </section>
@@ -292,7 +336,8 @@ export default function AnlageElemente() {
                     <td className="px-3 py-2">{e.typ ?? '–'}</td>
                     {def.codes && <td className="px-3 py-2 font-mono text-xs">{e.code ? codeAnzeige(e.code) : <Badge farbe="gelb">{t('ohne Code')}</Badge>}</td>}
                     {def.codes && <td className="whitespace-nowrap px-3 py-2"><AustauschZelle datum={(e.eigenschaften as Eigenschaften).austausch} aktiv={e.aktiv} /></td>}
-                    <td className="px-3 py-2">{e.zuletzt_geprueft_am ? datum(e.zuletzt_geprueft_am) : <Badge farbe="gelb">{t('noch nie')}</Badge>}</td>
+                    <td className="px-3 py-2">{e.zuletzt_geprueft_am ? datum(e.zuletzt_geprueft_am) : <Badge farbe="gelb">{t('noch nie')}</Badge>}
+                      {letzteUebernahme(e)?.tag === e.zuletzt_geprueft_am && <span title={letzteUebernahme(e)!.quelle}> <Badge farbe="blau">{t('übernommen')}</Badge></span>}</td>
                   </tr>
                 )
               })}
@@ -303,6 +348,10 @@ export default function AnlageElemente() {
       </>}
       <p className="text-sm text-slate-500">{t('{n} aktive {elemente}', { n: aktive.length, elemente: mehrzahl })}{mangelJe.size > 0 && ' · ' + t('{n} mit offenem Mangel (werden bei der nächsten Prüfung nachgeprüft)', { n: mangelJe.size })}</p>
 
+      <Dialog offen={uebernehmen} breit titel={t('Prüfstand übernehmen')} onSchliessen={() => setUebernehmen(false)}>
+        {uebernehmen && <StandUebernehmen def={def} elemente={(elemente.daten ?? []) as Element[]} pruefarten={pruefarten.daten ?? []}
+          onFertig={(m) => { setUebernehmen(false); setFehler(''); setMeldung(m); neuLaden() }} />}
+      </Dialog>
       <Dialog offen={mehrere} titel={t('Mehrere {elemente} anlegen', { elemente: mehrzahl })} onSchliessen={() => setMehrere(false)}>
         {mehrere && (
           <Formular felder={mehrereFelder} onAbbrechen={() => setMehrere(false)} onSpeichern={mehrereAnlegen} speichernText={t('Anlegen')}
