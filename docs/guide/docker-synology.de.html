@@ -512,6 +512,7 @@ docker compose logs -f</code></pre>
   <tr><td>Anmeldung klappt, danach Fehler „keine Verbindung“</td><td><code>APP_URL</code> stimmt nicht mit der Adresse im Browser überein. Anpassen und Container neu erzeugen.</td></tr>
   <tr><td>Admin hat das Passwort vergessen</td><td>„Passwort vergessen?“ auf der Anmeldeseite (mit Mailserver), oder ein anderer Admin setzt es unter <span class="pfad">Benutzer → Passwort</span> neu, sonst <code>reset-admin</code> im Container (Abschnitt 7.8).</td></tr>
   <tr><td>Testmail kommt nicht an oder wird abgelehnt</td><td>Port und Verschlüsselung prüfen (587 mit STARTTLS, 465 mit SSL/TLS) und im Spam-Ordner nachsehen. Ein Mailserver im lokalen Netz (z. B. 192.168.x.x) braucht <code>SMTP_ALLOW_PRIVATE: "yes"</code>, auch wenn er in der App eingetragen ist.</td></tr>
+  <tr><td>Synchronisierung meldet <code>EACCES: permission denied, mkdir '/data/storage/…'</code></td><td>Dem Dateidienst fehlen Rechte im Datenordner, etwa weil er kopiert wurde oder Berechtigungen auf Unterordner übertragen wurden. Images nach 2.95.0 reparieren das beim Start: Container neu starten. Bei älteren per SSH (auf der Synology mit <code>sudo</code>) <code>docker exec dulyinspect chown -R storage:storage /data/storage /data/storage-xattr</code> ausführen. Fotos und Unterschriften bleiben bis zur Übertragung auf dem Endgerät; dort keine Browserdaten löschen.</td></tr>
   <tr><td>Container startet nicht, Port belegt</td><td>Den linken Port (8090) auf einen freien ändern, auch im Reverse Proxy.</td></tr>
 </table>
 

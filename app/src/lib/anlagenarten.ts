@@ -151,10 +151,10 @@ const strangwert = (e: MessElement, modulwert: string) => {
   const n = zahl(feld(e, 'module_anzahl')), w = zahl(feld(e, modulwert))
   return n > 0 && w > 0 ? n * w : null
 }
-// Physikalische Adresse eines Melders (Ring-/Busadresse an der Zentrale), nur zur Information. Schlüssel nicht „adresse“:
+// Busadresse eines Melders (physikalische Adresse an der Zentrale, bis 2.95.0 so benannt), nur zur Information. Schlüssel nicht „adresse“:
 // die Spalte „Adresse“ gilt im Import als Melder-Nummer (src/import/elemente.ts)
-const PHYSIKALISCHE_ADRESSE: ArtFeld = { schluessel: 'phys_adresse', text: 'Physikalische Adresse', typ: 'text', einzeln: true,
-  hinweis: 'Nur zur Information, z. B. Ring- oder Busadresse an der Zentrale', spalten: ['Phys. Adresse', 'Busadresse', 'Ringadresse', 'Loopadresse'] }
+const BUSADRESSE: ArtFeld = { schluessel: 'phys_adresse', text: 'Busadresse', typ: 'text', einzeln: true,
+  hinweis: 'Nur zur Information, z. B. Bus- oder Ringadresse an der Zentrale', spalten: ['Physikalische Adresse', 'Phys. Adresse', 'Ringadresse', 'Loopadresse'] }
 
 const deZahl = (n: number) => n.toLocaleString(gebietsschema(), { maximumFractionDigits: 1 })
 
@@ -243,7 +243,7 @@ export const ARTEN_DE: Record<ArtSchluessel, ArtDefinition> = {
       felder: [
         { schluessel: 'einbau', text: 'Eingebaut am', typ: 'datum' },
         { schluessel: 'verdeckt', text: 'In Zwischendecke / Doppelboden', typ: 'ja_nein' },
-        PHYSIKALISCHE_ADRESSE,
+        BUSADRESSE,
       ],
     },
   },
@@ -279,7 +279,7 @@ export const ARTEN_DE: Record<ArtSchluessel, ArtDefinition> = {
         { schluessel: 'rauchmelder', name: 'Rauchmelder', kuerzel: ['rm', 'om', 'orm', 'rauch', 'optisch'] },
       ],
       gruende: ['löst nicht aus', 'Sabotageüberwachung defekt', 'Erfassungsbereich verstellt', 'beschädigt', 'verschmutzt', 'Batterie schwach (Funk)', 'sonstiger Defekt'],
-      felder: [{ schluessel: 'bereich', text: 'Sicherungsbereich', typ: 'text' }, PHYSIKALISCHE_ADRESSE],
+      felder: [{ schluessel: 'bereich', text: 'Sicherungsbereich', typ: 'text' }, BUSADRESSE],
     },
   },
   rwa: {

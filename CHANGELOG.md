@@ -7,6 +7,18 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.95.1 – 2026-12-17
+
+Uploads work again after file permissions got lost. No database migration.
+
+- **Repairs file permissions on startup**: if the Storage service cannot use folders or files below
+  `storage/` or `storage-xattr/` (data folder copied or restored, permissions applied to subfolders
+  on a Synology), uploads failed with `EACCES: permission denied, mkdir …`. Each start now checks
+  this and corrects owner and permissions; the container log says so.
+- The detector field "Physical address" (fire alarm and intrusion alarm systems) is now called
+  **"Bus address"**. Recorded values are kept; the import still reads the previous column names.
+- Vite 8.3.7 (security fix for its development server, which the image does not contain).
+
 ## 2.95.0 – 2026-12-14
 
 Detectors of fire alarm systems recorded mid-cycle, and maintenance with inspection in one visit.

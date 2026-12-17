@@ -4,7 +4,8 @@
 # Run 1: first start with the admin from ADMIN_*, konfig.js, blocked API descriptions, login, REST with RLS, uploads,
 #        Realtime handshake, backup.sh, reset-admin, volume lock.
 # Run 2: simulated update from a version with the German folder and variable names: folders renamed, backup before the
-#        update, data and keys kept, xattr fallback (as on storage without extended attributes, e.g. Docker Desktop on a Mac).
+#        update, data and keys kept, permissions below storage/ repaired, xattr fallback (as on storage
+#        without extended attributes, e.g. Docker Desktop on a Mac).
 # Run 3: no ADMIN_PASSWORD – initial setup in the browser with the setup key from data/SETUP_KEY.txt.
 # Cleans up afterwards.
 set -uo pipefail
@@ -120,6 +121,7 @@ docker run -d --name "$NAME-two" -v "$VOL:/data" "$IMAGE" >/dev/null
 for _ in $(seq 1 30); do [[ $(docker inspect -f '{{.State.Running}}' "$NAME-two") == false ]] && break; sleep 2; done
 check "volume lock" bash -c "[[ \$(docker inspect -f '{{.State.Running}} {{.State.ExitCode}}' $NAME-two) == 'false 1' ]]"
 check "first container keeps running" bash -c "[[ \$(docker inspect -f '{{.State.Running}}' $NAME) == true ]]"
+check "no permission repair on a normal start" bash -c "! docker logs $NAME 2>&1 | grep -q '^Repairing permissions'"
 
 echo "Run 2: update from the German layout, xattr fallback"
 T0=$(date +%s); docker stop -t 60 "$NAME" >/dev/null
@@ -129,6 +131,8 @@ docker rm "$NAME" >/dev/null
 docker run --rm --entrypoint sh -v "$VOL:/data" "$IMAGE" -c 'cd /data && mv secrets geheim && mv geheim/instance.env geheim/einzel.env \
   && mv backups sicherung && for f in sicherung/live-*; do mv "$f" "sicherung/laufend-${f#sicherung/live-}"; done \
   && echo 0.0.0 > stand && rm version && mv storage-xattr storage-attribute && touch .belegt'
+# Permissions below storage/ lost, as after copying the data folder: uploads would fail with EACCES
+docker run --rm --entrypoint sh -v "$VOL:/data" "$IMAGE" -c 'chown -R root:root /data/storage/* && chmod -R go-rwx /data/storage/*'
 SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 # Old German variable names must still work
 start -e APP_ADRESSE="$B" -e ADMIN_PASSWORT=ignored-12345 -e XATTR_FALLBACK=force
@@ -138,6 +142,8 @@ check "German folders renamed" docker exec "$NAME" sh -c 'test -f /data/secrets/
 check "backup before the update" bash -c "docker logs $NAME 2>&1 | grep -q '^Update 0.0.0 → ' && docker exec $NAME sh -c 'ls /data/backups/pre-*.sql.gz'"
 check "APP_ADRESSE still accepted" bash -c "curl -fsS $B/konfig.js | grep -q '\"supabaseUrl\":\"$B\"'"
 check "data kept (file still there)" bash -c "curl -fsS '$B/storage/v1/object/public/branding/smoke.png' -o /dev/null"
+check "storage permissions repaired" bash -c "docker logs $NAME 2>&1 | grep -q '^Repairing permissions in /data/storage ' \
+  && ! docker logs $NAME 2>&1 | grep -q 'Storage still has no full access' && [[ -z \$(docker exec $NAME find /data/storage ! -user storage) ]]"
 check "keys kept" bash -c "[[ \$(docker exec $NAME sh -c '. /data/secrets/instance.env; echo \$ANON_KEY') == '$ANON' ]]"
 check "mail key kept or added" docker exec "$NAME" sh -c '. /data/secrets/instance.env; [ ${#MAIL_SCHLUESSEL} -eq 44 ] && [ $(grep -c ^MAIL_SCHLUESSEL= /data/secrets/instance.env) -eq 1 ]'
 check "no second admin" bash -c "! docker logs --since $SINCE $NAME 2>&1 | grep -q 'First admin'"

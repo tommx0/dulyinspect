@@ -28,6 +28,23 @@ if [[ $(stat -c %u /data/postgres) != "$(id -u postgres)" ]]; then
   echo "This happens with a folder from the Mac in Docker Desktop. Use a named Docker volume instead (README, \"Docker Desktop\")." >&2
   exit 1
 fi
+# Folders below these two may belong to someone else or be closed to the service: data copied or restored, permissions applied to
+# subfolders on a Synology (ACL). Every upload then fails with "EACCES: permission denied, mkdir …". Look first, so that a normal
+# start changes nothing. The access tests run as the service user and therefore see ACLs too; chmod replaces a Synology ACL.
+storage_blocked() { # prints the first path the service cannot use, or find's error for a folder it cannot enter
+  cd / && s6-setuidgid storage find "$1" \( -type d \( ! -readable -o ! -writable -o ! -executable \) \
+    -o -type f \( ! -readable -o ! -writable \) -o ! -user storage \) -print -quit 2>&1 | sed -n 1p
+}
+for d in /data/storage /data/storage-xattr; do
+  BLOCKED=$(storage_blocked "$d") || true
+  [[ -n $BLOCKED ]] || continue
+  echo "Repairing permissions in $d (first affected: $BLOCKED)"
+  chown -Rh storage:storage "$d" || true
+  chmod -R u+rwX,g+rX,o-rwx "$d" || true
+  BLOCKED=$(storage_blocked "$d") || true
+  # Keep starting: the app stays usable, and devices keep their photos until the upload works
+  [[ -z $BLOCKED ]] || echo "WARNING: Storage still has no full access to $BLOCKED – uploads will fail. Check the permissions of the data folder on the host." >&2
+done
 install -d -m 700 -o edge -g edge /var/cache/edge
 
 rnd() { openssl rand -hex "$1"; }

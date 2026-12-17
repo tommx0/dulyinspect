@@ -514,6 +514,7 @@ docker compose logs -f</code></pre>
   <tr><td>Sign-in works, then the error „keine Verbindung“ (no connection)</td><td><code>APP_URL</code> does not match the address in the browser. Adjust it and recreate the container.</td></tr>
   <tr><td>An admin has forgotten the password</td><td>„Passwort vergessen?“ (Forgot password?) on the sign-in page (with a mail server), or another admin sets a new one under <span class="pfad">Benutzer → Passwort</span>, otherwise <code>reset-admin</code> in the container (section 7.8).</td></tr>
   <tr><td>The test email does not arrive or is refused</td><td>Check port and encryption (587 with STARTTLS, 465 with SSL/TLS) and look in the spam folder. A mail server in the local network (e.g. 192.168.x.x) needs <code>SMTP_ALLOW_PRIVATE: "yes"</code>, even if it was entered in the app.</td></tr>
+  <tr><td>Synchronisation reports <code>EACCES: permission denied, mkdir '/data/storage/…'</code></td><td>The file service lacks permissions in the data folder, e.g. because it was copied or permissions were applied to subfolders. Images after 2.95.0 repair this on startup: restart the container. With older ones, run <code>docker exec dulyinspect chown -R storage:storage /data/storage /data/storage-xattr</code> via SSH (with <code>sudo</code> on a Synology). Photos and signatures stay on the device until they are uploaded; do not clear its browser data.</td></tr>
   <tr><td>Container does not start, port in use</td><td>Change the left port (8090) to a free one, in the reverse proxy as well.</td></tr>
 </table>
 
