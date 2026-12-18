@@ -7,6 +7,21 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.98.0 – 2026-12-18
+
+Set the inspection date when entering a handwritten report later. Includes one database migration
+(applied automatically on the first start, after the backup).
+
+- **Inspection date** for inspections entered later: above the running inspection, the lead inspector
+  sets the day on which the inspection really took place, until completion and also offline. Dates in
+  the future are rejected.
+- The **next due date** counts from that day. A more recent inspection is not overwritten.
+- The **report** states both days ("entered on ..."); signatures keep their real date.
+- For a **door system**, the date applies to all doors.
+- A wrong date can be corrected after reopening the inspection; the due date is recalculated.
+- Fixed: when an administrator released a running inspection, the notice about the door system was
+  sometimes missing on the inspector's device.
+
 ## 2.97.0 – 2026-12-18
 
 Work instructions in checklists, and deleting or invalidating checklists. Includes three database

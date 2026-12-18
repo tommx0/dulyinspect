@@ -7,6 +7,7 @@ import { tb } from '../lib/begriffe'
 import { t } from '../lib/sprache'
 import { supabase } from '../lib/supabase'
 import { tueranlageName } from '../lib/tueranlage'
+import { geprueftAm } from '../lib/pruefdatum'
 import { entschluesselt } from '../lib/entschluesselt'
 import { useAbfrage } from '../lib/useAbfrage'
 import { Weiter } from './Symbole'
@@ -31,7 +32,7 @@ const ANZAHL = 50
 async function laden(b: Bezug): Promise<{ data: Eintrag[]; error: unknown }> {
   // Prüfungen ohne Session (je eine Nummer)
   let neu = supabase.from('anlagenpruefung')
-    .select('id, beendet_am, abgeschlossen_am, protokoll_nr, revision, ergebnis, teil_von_id, teil_von:teil_von_id(protokoll_nr, revision), pruefer:benutzer!anlagenpruefung_pruefer_id_fkey(name), pruefart(name), anlage!inner(etikett_id, kunden_bezeichnung, objekt_id, objekt!inner(id, name, endkunde_id), anlagentyp(anlagenart))')
+    .select('id, beendet_am, pruefdatum, abgeschlossen_am, protokoll_nr, revision, ergebnis, teil_von_id, teil_von:teil_von_id(protokoll_nr, revision), pruefer:benutzer!anlagenpruefung_pruefer_id_fkey(name), pruefart(name), anlage!inner(etikett_id, kunden_bezeichnung, objekt_id, objekt!inner(id, name, endkunde_id), anlagentyp(anlagenart))')
     .is('session_id', null).eq('status', 'geprueft').not('abgeschlossen_am', 'is', null)
   // Türen einer Türanlage (Teilprüfungen) erscheinen bei der Tür; bei Objekt und Kunde steht die Türanlage für sie
   if ('anlageId' in b) neu = neu.eq('anlage_id', b.anlageId)
@@ -46,7 +47,7 @@ async function laden(b: Bezug): Promise<{ data: Eintrag[]; error: unknown }> {
     const rev = ta ? ta.revision : p.revision
     const istTa = !!artDefinition((p.anlage as { anlagentyp?: { anlagenart: string } | null }).anlagentyp?.anlagenart).tueren
     return {
-      schluessel: p.id, zu: `/protokoll/${p.id}`, am: p.beendet_am ?? p.abgeschlossen_am!,
+      schluessel: p.id, zu: `/protokoll/${p.id}`, am: geprueftAm(p) ?? p.abgeschlossen_am!,
       titel: rev ? t('Protokoll {nummer} · Rev. {revision}', { nummer: nr, revision: rev }) : t('Protokoll {nummer}', { nummer: nr }),
       zeile: [
         'anlageId' in b ? null : istTa ? tueranlageName(p.anlage.objekt.name)

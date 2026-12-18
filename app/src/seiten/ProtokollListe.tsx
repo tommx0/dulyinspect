@@ -10,6 +10,7 @@ import { entschluesselt } from '../lib/entschluesselt'
 import type { Ampel } from '../lib/pruefung'
 import { supabase } from '../lib/supabase'
 import { tueranlageName } from '../lib/tueranlage'
+import { geprueftAm } from '../lib/pruefdatum'
 import { seitenweise } from '../lib/seitenweise'
 import { useAbfrage } from '../lib/useAbfrage'
 import { protokollLinks } from '../protokoll/erzeugen'
@@ -20,7 +21,7 @@ type Zeile = {
   id: string; art: 'sammel' | 'einzel'; revision: number; storage_pfad: string; sha256: string; erzeugt_am: string
   ergebnis: Ampel | null; unterzeichner: string[]
   session: { id: string; protokoll_nr: string | null; abgeschlossen_am: string | null; revision: number; leiter_id: string; objekt: Objekt } | null
-  anlagenpruefung: { id: string; protokoll_nr: string | null; beendet_am: string | null; revision: number; pruefer_id: string
+  anlagenpruefung: { id: string; protokoll_nr: string | null; beendet_am: string | null; pruefdatum: string | null; revision: number; pruefer_id: string
     anlage: { id: string; etikett_id: string | null; kunden_bezeichnung: string | null; anlagentyp: { anlagenart: string } | null; objekt: Objekt } | null } | null
 }
 
@@ -37,7 +38,7 @@ export default function ProtokollListe() {
   const liste = useAbfrage(async () => ({ data: await seitenweise<Zeile>((von, bis) => entschluesselt('protokoll', supabase.rpc('protokoll_liste')
     .select('id, art, revision, storage_pfad, sha256, erzeugt_am, ergebnis, unterzeichner, '
       + 'session(id, protokoll_nr, abgeschlossen_am, revision, leiter_id, objekt(id, name, ort, endkunde(id, name))), '
-      + 'anlagenpruefung(id, protokoll_nr, beendet_am, revision, pruefer_id, anlage(id, etikett_id, kunden_bezeichnung, anlagentyp(anlagenart), objekt(id, name, ort, endkunde(id, name))))')
+      + 'anlagenpruefung(id, protokoll_nr, beendet_am, pruefdatum, revision, pruefer_id, anlage(id, etikett_id, kunden_bezeichnung, anlagentyp(anlagenart), objekt(id, name, ort, endkunde(id, name))))')
     .order('id').range(von, bis))), error: null }))
   const benutzer = useAbfrage(() => supabase.from('benutzer').select('id, name'))
   const namen = useMemo(() => new Map((benutzer.daten ?? []).map((b) => [b.id, b.name])), [benutzer.daten])
@@ -54,7 +55,8 @@ export default function ProtokollListe() {
     return {
       p, objekt, anlage, pruefer,
       nr: ap?.protokoll_nr ?? p.session?.protokoll_nr ?? '–',
-      geprueft: ap ? ap.beendet_am : p.session?.abgeschlossen_am ?? null,
+      nacherfasst: ap?.pruefdatum ? ap.beendet_am : null,
+      geprueft: ap ? geprueftAm(ap) : p.session?.abgeschlossen_am ?? null,
       ersetzt: p.revision < (ap ?? p.session)!.revision,
       seite: ap ? `/protokoll/${ap.id}` : `/pruefen/${p.session!.id}/protokolle`,
     }
@@ -91,7 +93,7 @@ export default function ProtokollListe() {
       <Fehler text={liste.fehler} />
       {liste.laedt ? <Laden /> : gefiltert.length === 0 ? <Leer>{t('Keine Protokolle.')}</Leer> : (
         <Tabelle kopf={[t('Nr.'), t('Geprüft am'), t('Objekt / Anlage'), t('Ergebnis'), t('Prüfer'), t('PDF')]}>
-          {gefiltert.map(({ p, nr, geprueft, objekt, anlage, pruefer, ersetzt, seite }) => (
+          {gefiltert.map(({ p, nr, geprueft, nacherfasst, objekt, anlage, pruefer, ersetzt, seite }) => (
             <tr key={p.id} data-protokoll={p.id} className={ersetzt ? 'text-slate-500' : ''}>
               <td className="px-3 py-2 whitespace-nowrap">
                 <Link className="link font-medium" to={seite}>{nr}</Link>
@@ -99,6 +101,7 @@ export default function ProtokollListe() {
               </td>
               <td className="px-3 py-2 whitespace-nowrap">
                 {datum(geprueft)}
+                {nacherfasst && <span className="block text-xs">{t('nacherfasst {datum}', { datum: datum(nacherfasst) })}</span>}
                 {(p.revision > 0 || ersetzt) && <span className="block text-xs">{ersetzt ? `${t('ersetzt')} · ` : ''}{t('erstellt {datum}', { datum: datum(p.erzeugt_am) })}</span>}
               </td>
               <td className="px-3 py-2">

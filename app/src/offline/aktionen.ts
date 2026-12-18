@@ -16,6 +16,7 @@ import { istNetzwerkfehler, syncBisLeer, vormerken } from './sync'
 import { sachkundePflicht, tb } from '../lib/begriffe'
 import { t } from '../lib/sprache'
 import { istTueranlage, tuerName, tuerPflicht } from '../lib/tueranlage'
+import { faelligkeitsStichtag, pruefdatumFehler, pruefdatumWert } from '../lib/pruefdatum'
 import { bestandId, istBestandArt } from '../lib/bestand'
 import { altmaengelJeElement } from '../lib/elemente'
 
@@ -142,7 +143,7 @@ function neuePruefung(id: string, sessionId: string | null, anlage: Anlage, ich:
     id, session_id: sessionId, anlage_id: anlage.id, pruefer_id: ich, checkliste_version_id: version?.id ?? null, pruefart_id: pruefart.id, erfassung,
     einschluss_version_id: einschluss?.id ?? null,
     erfasst_offline: false, status: 'in_pruefung', nicht_geprueft_grund: null, duplikat_von: null, duplikat_geklaert: false,
-    ergebnis_auto: null, ergebnis: null, ergebnis_begruendung: null, begonnen_am: jetzt(), beendet_am: null,
+    ergebnis_auto: null, ergebnis: null, ergebnis_begruendung: null, begonnen_am: jetzt(), beendet_am: null, pruefdatum: null,
     letzte_aktivitaet: jetzt(), erstellt_am: jetzt(), geaendert_am: jetzt(), urspruenglicher_pruefer_id: null, uebernommen_am: null,
     abgeschlossen_am: null, revision: 0, protokoll_nr: null, unterschrift: null, unterschrift_am: null,
     kunde_name: null, kunde_unterschrift: null, kunde_unterschrift_am: null, teil_von_id: null,
@@ -912,7 +913,7 @@ async function tueranlageAbschlussPruefen(p: Pruefung, a: Pick<Abschluss, 'ergeb
   const anlage = await db.anlagen.get(p.anlage_id)
   if (!anlage || !istTueranlage(anlage)) return null
   const tueren = await db.anlagen.where('teil_von_id').equals(anlage.id)
-    .filter((t) => t.status === 'aktiv' && tuerPflicht(t.naechste_pruefung_am, p.begonnen_am)).toArray()
+    .filter((t) => t.status === 'aktiv' && tuerPflicht(t.naechste_pruefung_am, faelligkeitsStichtag(p))).toArray()
   const teile = (await teileVon(p.id)).filter((t) => t.status !== 'duplikat')
   const fertig = (t: Anlage) => teile.some((x) => x.anlage_id === t.id && (x.status === 'geprueft' || x.status === 'nicht_geprueft'))
   const offen = tueren.filter((t) => !fertig(t))
@@ -960,6 +961,8 @@ export async function pruefungAbschliessen(pruefungId: string, a: Abschluss) {
     status: 'geprueft' as const, ergebnis_auto: auto, ergebnis: a.ergebnis, ergebnis_begruendung: a.ergebnis !== auto ? a.begruendung : null,
     beendet_am: p.beendet_am ?? jetzt(), letzte_aktivitaet: jetzt(), revision: p.revision, altmaengel: p.altmaengel ?? {},
     unterschrift: eigene.pfad,
+    // Nacherfassung: steht schon im Outbox-Eintrag von pruefdatumSetzen, hier zur Sicherheit noch einmal (das Protokoll nennt es)
+    ...(p.pruefdatum ? { pruefdatum: p.pruefdatum } : {}),
     ...(kunde ? { kunde_name: a.kunde!.name.trim(), kunde_unterschrift: kunde.pfad } : {}),
   }
   // Der Name des Unterzeichners geht verschlüsselt in den Gerätespeicher und zum Server
@@ -979,6 +982,22 @@ export async function pruefungAbschliessen(pruefungId: string, a: Abschluss) {
       protokoll_nr: `DEMO-${zeit.slice(0, 4)}-${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
     })
   }
+}
+
+/** Prüfdatum einer laufenden Prüfung setzen (Nacherfassung, auch offline); null = Tag der Erfassung. Gilt auch für die Türen einer Türanlage. */
+export async function pruefdatumSetzen(pruefungId: string, tag: string | null) {
+  const p = await db.pruefungen.get(pruefungId)
+  if (!p) throw new Error(t('Prüfung nicht gefunden'))
+  if (p.teil_von_id) throw new Error(t('Das Prüfdatum gilt für die ganze Türanlage. Bitte dort ändern.'))
+  if (p.status !== 'in_pruefung' || p.abgeschlossen_am) throw new Error(t('Die Prüfung ist abgeschlossen und kann nicht mehr geändert werden'))
+  const heute = jetzt().slice(0, 10)
+  const grund = tag === null ? null : pruefdatumFehler(tag, heute)
+  if (grund) throw new Error(grund)
+  const daten = { pruefdatum: tag === null ? null : pruefdatumWert(tag, p, heute), letzte_aktivitaet: jetzt() }
+  await db.transaction('rw', [db.pruefungen, db.outbox], async () => {
+    await db.pruefungen.update(pruefungId, daten)
+    await vormerken({ art: 'update', tabelle: 'anlagenpruefung', id: pruefungId, wo: { id: pruefungId }, daten })
+  })
 }
 
 /** Mitprüfer: eigenen Teil mit Unterschrift fertig melden (auch offline). Danach erfasst er nichts mehr. */

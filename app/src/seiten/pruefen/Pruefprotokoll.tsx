@@ -7,6 +7,7 @@ import { tb } from '../../lib/begriffe'
 import { t } from '../../lib/sprache'
 import { supabase } from '../../lib/supabase'
 import { tueranlageName } from '../../lib/tueranlage'
+import { geprueftAm } from '../../lib/pruefdatum'
 import { entschluesselt } from '../../lib/entschluesselt'
 import { useAbfrage } from '../../lib/useAbfrage'
 import { aenderungenLaden } from '../../protokoll/daten'
@@ -20,7 +21,7 @@ export default function Pruefprotokoll() {
   const { pid = '' } = useParams()
   const { benutzer, istAdmin } = useAuth()
   const kopf = useAbfrage(() => entschluesselt('anlagenpruefung', supabase.from('anlagenpruefung')
-    .select('id, session_id, pruefer_id, status, beendet_am, abgeschlossen_am, protokoll_nr, revision, ergebnis, kunde_name, kunde_unterschrift_am, teil_von_id, teil_von:teil_von_id(id, protokoll_nr), pruefer:benutzer!anlagenpruefung_pruefer_id_fkey(name), pruefart(name), anlage(id, etikett_id, kunden_bezeichnung, anlagentyp(anlagenart), objekt(id, name, ort, endkunde(id, name))), anlagenpruefung_mitpruefer(benutzer_id, status, fertig_am, benutzer(name)), anlagenpruefung_revision(revision, grund, am, benutzer(name))')
+    .select('id, session_id, pruefer_id, status, beendet_am, pruefdatum, abgeschlossen_am, protokoll_nr, revision, ergebnis, kunde_name, kunde_unterschrift_am, teil_von_id, teil_von:teil_von_id(id, protokoll_nr), pruefer:benutzer!anlagenpruefung_pruefer_id_fkey(name), pruefart(name), anlage(id, etikett_id, kunden_bezeichnung, anlagentyp(anlagenart), objekt(id, name, ort, endkunde(id, name))), anlagenpruefung_mitpruefer(benutzer_id, status, fertig_am, benutzer(name)), anlagenpruefung_revision(revision, grund, am, benutzer(name))')
     .eq('id', pid).single()), [pid])
   // Türanlage: ihre Türen mit Stand (je geprüfter Tür gibt es ein Tür-Protokoll)
   const tueren = useAbfrage(() => supabase.from('anlagenpruefung').select('id, status, ergebnis, nicht_geprueft_grund, anlage(etikett_id, kunden_bezeichnung)')
@@ -61,7 +62,7 @@ export default function Pruefprotokoll() {
         )}
         <div><span className="text-slate-500">{t('Objekt:')}</span> {p.anlage?.objekt?.name}{p.anlage?.objekt?.ort ? `, ${p.anlage.objekt.ort}` : ''} · {p.anlage?.objekt?.endkunde?.name}</div>
         <div><span className="text-slate-500">{t('Prüfart:')}</span> {p.pruefart?.name ?? '–'}</div>
-        <div><span className="text-slate-500">{t('Geprüft am:')}</span> {datum(p.beendet_am)}</div>
+        <div><span className="text-slate-500">{t('Geprüft am:')}</span> {datum(geprueftAm(p))}{p.pruefdatum && p.beendet_am ? ` ${t('(nacherfasst am {datum})', { datum: datum(p.beendet_am) })}` : ''}</div>
         <div><span className="text-slate-500">{t('Prüfer:')}</span> {p.pruefer?.name}
           {mit.length > 0 && ` ${t('mit {namen}', { namen: mit.map((m) => `${m.benutzer?.name ?? t('Mitprüfer')}${m.status === 'entfernt' ? ` ${t('(ohne Unterschrift)')}` : ''}`).join(', ') })}`}</div>
         {!ta && <div><span className="text-slate-500">{t('Kunde unterschrieben:')}</span> {p.kunde_unterschrift_am ? p.kunde_name : t('nein')}</div>}

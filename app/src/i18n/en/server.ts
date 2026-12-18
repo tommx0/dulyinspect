@@ -315,4 +315,7 @@ export const SERVER: Record<string, string> = {
   'Nur Admins dürfen Checklisten löschen': 'Only admins may delete checklists',
   'Die Checkliste gibt es nicht mehr': 'The checklist no longer exists',
   'Eine schon einmal freigegebene Checkliste kann nicht gelöscht, nur für ungültig erklärt werden': 'A checklist that has been approved before cannot be deleted, only declared invalid',
+  // Prüfdatum einer Nacherfassung
+  'Das Prüfdatum darf nicht in der Zukunft liegen': 'The inspection date must not be in the future',
+  'Bitte das Prüfdatum prüfen: Es liegt vor dem Jahr 2000': 'Please check the inspection date: it is before the year 2000',
 }

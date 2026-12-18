@@ -54,6 +54,9 @@ const GRAU = '#64748b'
 const LINIE = '#cbd5e1'
 
 export const datumDe = (d: string | null | undefined) => (d ? new Date(d).toLocaleDateString(gebietsschema(sp)) : '–')
+/** Nacherfasste Prüfung: Tag der Prüfung und Tag der Erfassung – beides gehört ins Protokoll. Ohne Nacherfassung null. */
+const nacherfasstDe = (pruefdatum: string | null | undefined, erfasstAm: string | null | undefined) =>
+  pruefdatum ? tIn(sp, '{datum} (nacherfasst am {erfasst})', { datum: datumDe(pruefdatum), erfasst: datumDe(erfasstAm) }) : null
 const zeitDe = (d: string | null | undefined) =>
   d ? new Date(d).toLocaleString(gebietsschema(sp), { dateStyle: 'medium', timeStyle: 'short' }) : '–'
 const adresse = (x: { strasse: string | null; plz: string | null; ort: string | null }) =>
@@ -329,7 +332,7 @@ export function einzelInhalt(d: ProtokollDaten, t: ProtokollAnlage, mitUnterschr
       t.status === 'nicht_geprueft'
         ? [kopfZelle(tIn(sp, 'Vermerkt von')), personZeile(t.pruefer), kopfZelle(tIn(sp, 'Vermerkt am')), zeitDe(t.beendetAm)]
         // Tür einer Türanlage: wer an ihr erfasst hat (die Teilprüfung trägt den Hauptprüfer)
-        : [kopfZelle(tIn(sp, 'Prüfer')), (t.geprueftVon?.length ? t.geprueftVon : [t.pruefer]).map(personZeile).join('; '), kopfZelle(tIn(sp, 'Geprüft am')), zeitDe(t.beendetAm)],
+        : [kopfZelle(tIn(sp, 'Prüfer')), (t.geprueftVon?.length ? t.geprueftVon : [t.pruefer]).map(personZeile).join('; '), kopfZelle(tIn(sp, 'Geprüft am')), nacherfasstDe(t.pruefdatum, t.beendetAm) ?? zeitDe(t.beendetAm)],
       [kopfZelle(tIn(sp, 'Prüfgrundlage')), [t.anlage.pruefart, t.checkliste ? `${t.checkliste.name}, ${tIn(sp, 'Version')} ${t.checkliste.version}`
         + (t.checkliste.einschluss ? `; ${tIn(sp, 'inkl.')} ${t.checkliste.einschluss.name}, ${tIn(sp, 'Version')} ${t.checkliste.einschluss.version}` : '') : '–'].filter(Boolean).join(': '),
         kopfZelle(tIn(sp, 'Nächste Prüfung')), datumDe(t.anlage.naechstePruefung)],
@@ -620,7 +623,7 @@ export function tueranlagenprotokoll(roh: ProtokollDaten): TDocumentDefinitions 
   const zaehle = (a: Ampel) => geprueft.filter((t) => t.ergebnis === a).length
   const prueferText = [personZeile(ta.pruefer), ...ta.mitpruefer.map(personZeile)].join('; ')
   const daten = tabelle([
-    [kopfZelle(tIn(sp, 'Prüfer')), prueferText, kopfZelle(tIn(sp, 'Geprüft')), `${zeitDe(d.begonnenAm)} ${tIn(sp, 'bis')} ${zeitDe(d.abgeschlossenAm)}`],
+    [kopfZelle(tIn(sp, 'Prüfer')), prueferText, kopfZelle(tIn(sp, 'Geprüft')), nacherfasstDe(d.pruefdatum, d.abgeschlossenAm) ?? `${zeitDe(d.begonnenAm)} ${tIn(sp, 'bis')} ${zeitDe(d.abgeschlossenAm)}`],
     ...(ta.pruefart ? [[kopfZelle(tIn(sp, 'Prüfart')), ta.pruefart, '', ''] as TableCell[]] : []),
   ], [80, '*', 80, '*'], false)
   const inhalt: Content[] = [

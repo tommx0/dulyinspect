@@ -18,6 +18,8 @@ import { t, tMeldung } from '../../lib/sprache'
 import { fehlertext } from '../../lib/supabase'
 import { anlageVergleich } from '../../lib/sortierung'
 import { tueranlageName, tuerName, tuerPflicht } from '../../lib/tueranlage'
+import { faelligkeitsStichtag, geprueftAm } from '../../lib/pruefdatum'
+import { Pruefdatum } from './Pruefdatum'
 import { objektAbgleichen, objektBeobachten } from '../../offline/abgleich'
 import {
   mitpruefenBeenden, mitpruefungFertigZuruecknehmen, pruefungAbbrechen, pruefungOeffnen, teileVon, tuerenNichtGeprueft, tuerWiederOeffnen,
@@ -102,7 +104,7 @@ export function TueranlagePruefung({ pid }: { pid: string }) {
   const nicht = teile.filter((tu) => tu.status === 'nicht_geprueft')
   const erledigt = (tu: Anlage) => { const s = teilVon(tu)?.status; return s === 'geprueft' || s === 'nicht_geprueft' }
   // Pflicht beim Abschluss: die beim Beginn fälligen Türen; nicht fällige dürfen mitgeprüft werden
-  const pflicht = (tu: Anlage) => tuerPflicht(tu.naechste_pruefung_am, pruefung.begonnen_am)
+  const pflicht = (tu: Anlage) => tuerPflicht(tu.naechste_pruefung_am, faelligkeitsStichtag(pruefung))
   const faellige = tueren.filter(pflicht)
   // Nicht fällige Türen mit einem Mangel aus einer früheren Prüfung: eigene Gruppe „Nachprüfen“ (optional, wie die übrigen)
   const nachpruefTueren = tueren.filter((tu) => !pflicht(tu) && nachpruefen.has(tu.id))
@@ -188,7 +190,8 @@ export function TueranlagePruefung({ pid }: { pid: string }) {
           </div>
           <p className="text-sm text-green-900">
             {t('Geprüft von {name}', { name: prueferName })}{zugelassene.length ? ` ${t('mit {namen}', { namen: zugelassene.map((m) => namen.get(m.benutzer_id) ?? t('Mitprüfer')).join(', ') })}` : ''}
-            {pruefung.beendet_am ? ` ${t('am {datum}', { datum: datum(pruefung.beendet_am) })}` : ''}
+            {pruefung.beendet_am ? ` ${t('am {datum}', { datum: datum(geprueftAm(pruefung)) })}` : ''}
+            {pruefung.pruefdatum && pruefung.beendet_am ? ` ${t('(nacherfasst am {datum})', { datum: datum(pruefung.beendet_am) })}` : ''}
             {' · '}{pruefung.protokoll_nr
               ? `${t('Protokoll Nr. {nummer}', { nummer: pruefung.protokoll_nr })}${pruefung.revision ? ` ${t('(Revision {revision})', { revision: pruefung.revision })}` : ''}`
               : t('wird übertragen – die Protokollnummer folgt')}
@@ -273,6 +276,8 @@ export function TueranlagePruefung({ pid }: { pid: string }) {
         </section>
       )}
       <MitpruefAnfragen />
+
+      {laeuftNoch && <Pruefdatum pruefung={pruefung} darf={istHaupt} />}
 
       <section className="karte" aria-label={t('Türen')}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2">

@@ -120,6 +120,12 @@ function text(k: AenderungKontext, tabelle: string, alt: Datensatz, neu: Datensa
         teile.push(a(alt) !== a(neu) ? `${tIn(s, 'Ergebnis')}: ${a(alt)} → ${a(neu)}${begruendung}`
           : `${tIn(s, 'Begründung des Ergebnisses')}: ${zitat(neu?.ergebnis_begruendung)}`)
       }
+      // Korrigiertes Prüfdatum (Nacherfassung); ältere Einträge kennen es nicht
+      const tagVon = (x: Datensatz) => feld(x, 'pruefdatum') as string | null
+      if (tagVon(alt) && tagVon(neu) && tagVon(alt) !== tagVon(neu)) {
+        const tag = (d: string) => new Date(d).toLocaleDateString(gebietsschema(s))
+        teile.push(`${tIn(s, 'Prüfdatum')}: ${tag(tagVon(alt)!)} → ${tag(tagVon(neu)!)}`)
+      }
       // Tür einer Türanlage: geprüft bzw. nicht geprüft (mit Grund)
       if (!gleich(alt, neu, ['status', 'nicht_geprueft_grund'])) {
         const stand = (x: Datensatz) => feld(x, 'status') === 'nicht_geprueft' ? `${tIn(s, 'nicht geprüft')} (${String(feld(x, 'nicht_geprueft_grund') ?? '')})`

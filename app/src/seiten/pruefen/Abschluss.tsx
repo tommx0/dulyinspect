@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { bestaetigenMitHaekchen } from '../../components/Bestaetigung'
 import { Unterschrift, type UnterschriftRef } from '../../components/Unterschrift'
-import { Fehler } from '../../components/ui'
+import { Fehler, datum } from '../../components/ui'
 import { tb } from '../../lib/begriffe'
 import { t } from '../../lib/sprache'
 import { fehlertext, supabase } from '../../lib/supabase'
@@ -61,7 +61,7 @@ export function AbschlussUnterschrift({ pruefung, gruende, pruefen, abschluss, o
     if (!unterschrift) return setFehler(t('Bitte unterschreiben.'))
     const kundeBlob = mitKunde ? await sigKunde.current?.alsBlob() : null
     if (mitKunde && (!kundeBlob || !kundeName.trim())) return setFehler(t('Bitte Name und Unterschrift des Kunden erfassen oder die Option abwählen.'))
-    const { ja } = await bestaetigenMitHaekchen(`${knopfText}?\n\n${NUR_VORSCHLAEGE}\n\n${PDF_KONTROLLIEREN}`, HAEKCHEN_PRUEFER, { ok: knopfText, pflicht: true })
+    const { ja } = await bestaetigenMitHaekchen(`${knopfText}?\n\n${pruefung.pruefdatum ? `${t('Nacherfassung: geprüft am {datum}', { datum: datum(pruefung.pruefdatum) })}\n\n` : ''}${NUR_VORSCHLAEGE}\n\n${PDF_KONTROLLIEREN}`, HAEKCHEN_PRUEFER, { ok: knopfText, pflicht: true })
     if (!ja) return
     setLaeuft(true)
     try {
@@ -83,6 +83,7 @@ export function AbschlussUnterschrift({ pruefung, gruende, pruefen, abschluss, o
           {t('Die Prüfung wurde wieder geöffnet. Bitte neu unterschreiben – Unterschriften gelten je Prüfung und Revision.')}
         </p>
       )}
+      {pruefung.pruefdatum && <p className="text-sm font-medium text-sky-900" data-nacherfassung>{t('Nacherfassung: geprüft am {datum}', { datum: datum(pruefung.pruefdatum) })}</p>}
       <Unterschrift ref={sig} label={t('Unterschrift Prüfer')} />
       <label className="flex items-center gap-2 font-normal"><input type="checkbox" checked={mitKunde} onChange={(e) => setMitKunde(e.target.checked)} /> {t('Kunde unterschreibt')}</label>
       {mitKunde && (

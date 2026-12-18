@@ -210,37 +210,47 @@ export type FreigabeHinweis = { anlage: string; von: string; tueranlage?: boolea
  * Eigene Prüfungen, die ein Admin freigegeben hat, auf dem Gerät verwerfen – samt noch nicht
  * übertragener Eingaben (der Server würde sie ablehnen). Hinweis für die Liste unter `schluessel`
  * (`freigabe:<session>` bzw. `freigabe:objekt:<objekt>`).
+ *
+ * Abgleiche laufen auch gleichzeitig (Seite öffnen, Timer, Realtime, zweiter Tab). Verwerfen und Hinweise schreiben ist deshalb
+ * eine Transaktion, und nur wer eine Prüfung wirklich verwirft, schreibt ihren Hinweis. Die Texte entstehen vorher: Entschlüsseln
+ * darf nicht in einer Dexie-Transaktion warten (sie wäre danach beendet).
  */
 async function freigegebeneVerwerfen(schluessel: string, freigaben: { id: string; freigegeben_von: string }[]) {
   const betroffen = (await db.pruefungen.bulkGet(freigaben.map((f) => f.id))).filter((p): p is Pruefung => !!p && !p.fremd)
   if (!betroffen.length) return
-  const hinweise = (await metaLesen<FreigabeHinweis[]>(schluessel)) ?? []
+  const texte: { id: string; hinweis: FreigabeHinweis }[] = []
   for (const p of betroffen) {
     const anlage = await db.anlagen.get(p.anlage_id)
     const von = freigaben.find((f) => f.id === p.id)!.freigegeben_von
     const ta = istTueranlage(anlage)
-    hinweise.push({
+    texte.push({ id: p.id, hinweis: {
       anlage: ta ? tueranlageName((await entschluesseln('objekt', await db.objekte.get(anlage!.objekt_id)))?.name)
         : [anlage?.etikett_id, anlage?.kunden_bezeichnung].filter(Boolean).join(' ') || begriff('Tür'),
       tueranlage: ta,
       von: (await db.benutzer.get(von))?.name ?? 'der Sessionleitung',
-    })
-    await db.transaction('rw', [db.pruefungen, db.antworten, db.elementErgebnisse, db.maengel, db.fotos, db.dateien, db.outbox], async () => {
-      const antworten = await db.antworten.where('anlagenpruefung_id').equals(p.id).primaryKeys()
-      const ergebnisse = await db.elementErgebnisse.where('anlagenpruefung_id').equals(p.id).primaryKeys()
-      const maengel = await db.maengel.where('entdeckt_in').equals(p.id).primaryKeys()
+    } })
+  }
+  await db.transaction('rw', [db.pruefungen, db.antworten, db.elementErgebnisse, db.maengel, db.fotos, db.dateien, db.outbox, db.meta], async () => {
+    const neu: FreigabeHinweis[] = []
+    for (const { id, hinweis } of texte) {
+      // Inzwischen von einem gleichzeitigen Abgleich verworfen: der hat auch den Hinweis geschrieben
+      if (!(await db.pruefungen.get(id))) continue
+      const antworten = await db.antworten.where('anlagenpruefung_id').equals(id).primaryKeys()
+      const ergebnisse = await db.elementErgebnisse.where('anlagenpruefung_id').equals(id).primaryKeys()
+      const maengel = await db.maengel.where('entdeckt_in').equals(id).primaryKeys()
       const fotos = await db.fotos.where('bezug_id').anyOf([...antworten, ...maengel]).primaryKeys()
-      const ids = new Set<string>([p.id, ...antworten, ...ergebnisse, ...maengel, ...fotos])
+      const ids = new Set<string>([id, ...antworten, ...ergebnisse, ...maengel, ...fotos])
       await db.outbox.filter((e) => ids.has(e.id)).delete()
       await db.dateien.bulkDelete(fotos)
       await db.fotos.bulkDelete(fotos)
       await db.maengel.bulkDelete(maengel)
       await db.antworten.bulkDelete(antworten)
       await db.elementErgebnisse.bulkDelete(ergebnisse)
-      await db.pruefungen.delete(p.id)
-    })
-  }
-  await metaSchreiben(schluessel, hinweise)
+      await db.pruefungen.delete(id)
+      neu.push(hinweis)
+    }
+    if (neu.length) await metaSchreiben(schluessel, [...((await metaLesen<FreigabeHinweis[]>(schluessel)) ?? []), ...neu])
+  })
 }
 
 /** Auf diesem Gerät abgebrochene Prüfungen, deren Aufhebung noch nicht beim Server ist. */

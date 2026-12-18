@@ -7,6 +7,7 @@ import { ArtSymbol, EtikettText, ObjektSymbol, Weiter } from '../../components/S
 import { AnsichtWahl, Badge, datum, Fehler, Kacheln, Leer, Seite } from '../../components/ui'
 import { fehlertext, supabase, type Zeile } from '../../lib/supabase'
 import { TUERANLAGE_TYP, tueranlageName, tuerPflicht } from '../../lib/tueranlage'
+import { faelligkeitsStichtag, geprueftAm } from '../../lib/pruefdatum'
 import { arbeitsliste, VORAUS_TAGE, ZURUECK_TAGE, type AnlageKurz, type PruefungKurz } from '../../lib/arbeitsliste'
 import { Arbeitsliste } from './Arbeitsliste'
 import { laeuft } from '../../offline/aktionen'
@@ -27,7 +28,7 @@ type Typ = { name: string; art: string; anzahl: number }
 // Zeilen der Serverabfragen (Objektauswahl und Arbeitsliste)
 type AnlageRoh = Pick<Zeile<'anlage'>, 'id' | 'objekt_id' | 'etikett_id' | 'kunden_bezeichnung' | 'teil_von_id' | 'naechste_pruefung_am' | 'letzte_pruefung_am'>
   & { anlagentyp: { anlagenart: string } | null }
-type PruefungRoh = Pick<Zeile<'anlagenpruefung'>, 'id' | 'status' | 'ergebnis' | 'nicht_geprueft_grund' | 'begonnen_am' | 'beendet_am' | 'teil_von_id' | 'pruefer_id'>
+type PruefungRoh = Pick<Zeile<'anlagenpruefung'>, 'id' | 'status' | 'ergebnis' | 'nicht_geprueft_grund' | 'begonnen_am' | 'beendet_am' | 'pruefdatum' | 'teil_von_id' | 'pruefer_id'>
   & { pruefer: { name: string } | null; anlage: AnlageRoh }
 type MangelRoh = Pick<Zeile<'mangel'>, 'anlage_id' | 'stufe' | 'beschreibung' | 'erstellt_am'>
   & { anlage: Omit<AnlageRoh, 'id' | 'naechste_pruefung_am' | 'letzte_pruefung_am'>; fund: { status: string; haupt: { status: string } | null } | null }
@@ -131,7 +132,7 @@ async function arbeitLokal(objektIds: string[]): Promise<{ anlagen: AnlageKurz[]
   return {
     anlagen: [...klar.values()],
     pruefungen: pruefungen.map((p) => ({ id: p.id, status: p.status, ergebnis: p.ergebnis, nicht_geprueft_grund: p.nicht_geprueft_grund,
-      begonnen_am: p.begonnen_am, beendet_am: p.beendet_am, teil_von_id: p.teil_von_id, pruefer_id: p.pruefer_id,
+      begonnen_am: p.begonnen_am, beendet_am: geprueftAm(p), teil_von_id: p.teil_von_id, pruefer_id: p.pruefer_id,
       pruefer: namen.get(p.pruefer_id) ?? t('Kollege'), anlage: klar.get(p.anlage_id)! })),
   }
 }
@@ -169,7 +170,7 @@ export default function PruefenStart() {
       const kRoh = o ? await db.kunden.get(o.endkunde_id) : undefined
       // Türanlage: Fortschritt ihrer Türen
       const tueren = anlage && artDefinition(typ?.anlagenart).tueren
-        ? { gesamt: await db.anlagen.where('teil_von_id').equals(anlage.id).filter((a) => a.status === 'aktiv' && tuerPflicht(a.naechste_pruefung_am, p.begonnen_am)).count(),
+        ? { gesamt: await db.anlagen.where('teil_von_id').equals(anlage.id).filter((a) => a.status === 'aktiv' && tuerPflicht(a.naechste_pruefung_am, faelligkeitsStichtag(p))).count(),
             fertig: await db.pruefungen.where('teil_von_id').equals(p.id).filter((t) => t.status === 'geprueft' || t.status === 'nicht_geprueft').count() }
         : null
       // Kunden und Objekte liegen verschlüsselt im Gerätespeicher: erst nach allen Abfragen an Dexie entschlüsseln
@@ -196,7 +197,7 @@ export default function PruefenStart() {
             .eq('status', 'aktiv').neq('anlagentyp_id', TUERANLAGE_TYP)
             .or(`naechste_pruefung_am.is.null,naechste_pruefung_am.lte.${tagVerschoben(VORAUS_TAGE)}`).order('id').range(von, bis))).catch(() => []),
           seitenweise<PruefungRoh>((von, bis) => entschluesselt('anlagenpruefung', supabase.from('anlagenpruefung')
-            .select('id, status, ergebnis, nicht_geprueft_grund, begonnen_am, beendet_am, teil_von_id, pruefer_id, pruefer:benutzer!anlagenpruefung_pruefer_id_fkey(name), anlage!inner(id, objekt_id, etikett_id, kunden_bezeichnung, teil_von_id, naechste_pruefung_am, letzte_pruefung_am, anlagentyp(anlagenart))')
+            .select('id, status, ergebnis, nicht_geprueft_grund, begonnen_am, beendet_am, pruefdatum, teil_von_id, pruefer_id, pruefer:benutzer!anlagenpruefung_pruefer_id_fkey(name), anlage!inner(id, objekt_id, etikett_id, kunden_bezeichnung, teil_von_id, naechste_pruefung_am, letzte_pruefung_am, anlagentyp(anlagenart))')
             .is('session_id', null).neq('status', 'duplikat').or(`status.eq.in_pruefung,beendet_am.gte.${tagVerschoben(-ZURUECK_TAGE)}`).order('id').range(von, bis))).catch(() => []),
         ])
         if (!aktiv) return
@@ -219,7 +220,7 @@ export default function PruefenStart() {
         const geraet = await arbeitLokal([...(lokal ?? [])].map((x) => x.id))
         if (!aktiv) return
         const pruefungen = new Map(pr.map((p): [string, PruefungKurz] => [p.id, { id: p.id, status: p.status, ergebnis: p.ergebnis,
-          nicht_geprueft_grund: p.nicht_geprueft_grund, begonnen_am: p.begonnen_am, beendet_am: p.beendet_am, teil_von_id: p.teil_von_id,
+          nicht_geprueft_grund: p.nicht_geprueft_grund, begonnen_am: p.begonnen_am, beendet_am: geprueftAm(p), teil_von_id: p.teil_von_id,
           pruefer_id: p.pruefer_id, pruefer: p.pruefer?.name ?? t('Kollege'), anlage: anlageKurz(p.anlage) }]))
         for (const p of geraet.pruefungen) pruefungen.set(p.id, { ...p, pruefer: pruefungen.get(p.id)?.pruefer ?? p.pruefer })
         setArbeitBasis({ anlagen: an.map(anlageKurz), pruefungen: [...pruefungen.values()] })

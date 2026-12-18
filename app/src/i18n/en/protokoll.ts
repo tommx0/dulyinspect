@@ -201,4 +201,6 @@ export const PROTOKOLL: Record<string, string> = {
   'Eingeschlossene Prüfart': 'Included inspection type',
   'inkl.': 'incl.',
   'Davon {n} laut übernommenem Prüfstand (nicht mit dieser App geprüft).': '{n} of them according to a taken-over inspection status (not inspected with this app).',
+  // Prüfdatum einer Nacherfassung
+  '{datum} (nacherfasst am {erfasst})': '{datum} (entered on {erfasst})',
 }

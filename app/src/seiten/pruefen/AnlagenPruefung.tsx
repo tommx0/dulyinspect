@@ -32,6 +32,8 @@ import { MitpruefAnfragen } from './Mitpruefen'
 import { satz } from './satz'
 import { fehlertext } from '../../lib/supabase'
 import { tueranlageName, tuerPflicht } from '../../lib/tueranlage'
+import { faelligkeitsStichtag, geprueftAm } from '../../lib/pruefdatum'
+import { Pruefdatum } from './Pruefdatum'
 import { istBestandArt, nachPruefungAngelegt } from '../../lib/bestand'
 import { entschluesseln } from '../../lib/verschluesselung'
 import { tb } from '../../lib/begriffe'
@@ -84,7 +86,7 @@ export default function AnlagenPruefung() {
     const objektTa = tueranlage ? await db.objekte.get(tueranlage.objekt_id) : undefined
     // Fortschritt: erledigte unter den beim Beginn fälligen Türen (die Pflicht beim Abschluss)
     const faellige = haupt && tueranlage ? await db.anlagen.where('teil_von_id').equals(tueranlage.id)
-      .filter((a) => a.status === 'aktiv' && tuerPflicht(a.naechste_pruefung_am, haupt.begonnen_am)).toArray() : []
+      .filter((a) => a.status === 'aktiv' && tuerPflicht(a.naechste_pruefung_am, faelligkeitsStichtag(haupt))).toArray() : []
     const erledigt = haupt ? (await teileVon(haupt.id)).filter((t) => t.status === 'geprueft' || t.status === 'nicht_geprueft') : []
     const teilStand = haupt && tueranlage ? {
       tueren: faellige.length,
@@ -206,8 +208,8 @@ export default function AnlagenPruefung() {
   // ist der Stand der Elemente fortgeschrieben und die abgeschlossene Prüfung zeigt alle Elemente
   const bestand = istBestandArt(d.typArt) && pruefung.status === 'in_pruefung'
   // Elemente mit offenem Mangel aus einer früheren Prüfung sind immer nachzuprüfen, auch wenn sie sonst nicht dran wären
-  const vorschlag = elementePruefen ? mitNachpruefung(elementeVorschlag(d.elemente ?? [], d.pruefart!, heute(),
-    bestand ? { pruefartId: d.pruefart!.id, monate: d.pruefart!.intervall_monate, begonnenAm: pruefung.begonnen_am } : undefined),
+  const vorschlag = elementePruefen ? mitNachpruefung(elementeVorschlag(d.elemente ?? [], d.pruefart!, pruefung.pruefdatum ?? heute(),
+    bestand ? { pruefartId: d.pruefart!.id, monate: d.pruefart!.intervall_monate, begonnenAm: faelligkeitsStichtag(pruefung) } : undefined),
   d.elemente ?? [], altmaengelJeElement(maengel, pid)) : null
   const elementeFehlen = vorschlag ? elementeOffen(vorschlag, d.elementErgebnisse ?? []) : 0
   const elementePflicht = elementePruefen && d.pruefart!.elemente === 'alle'
@@ -404,6 +406,7 @@ export default function AnlagenPruefung() {
           <button className="btn-sekundaer py-1" onClick={() => setEtikettOffen(true)}>{t('Etikett zuweisen')}</button>
         </div>
       )}
+      {!teil && laeuftNoch && <Pruefdatum pruefung={pruefung} darf={istHaupt} />}
       <Dialog offen={etikettOffen} titel={t('Etikett zuweisen')} onSchliessen={() => setEtikettOffen(false)}>
         {etikettOffen && <EtikettZuweisen anlage={anlage} onFertig={() => setEtikettOffen(false)} />}
       </Dialog>
@@ -496,7 +499,8 @@ export default function AnlagenPruefung() {
           </div>
           <p className="text-sm text-green-900">
             {t('Geprüft von {name}', { name: prueferName })}{zugelassene.length ? ` ${t('mit {namen}', { namen: zugelassene.map((m) => d.namen?.get(m.benutzer_id) ?? t('Mitprüfer')).join(', ') })}` : ''}
-            {pruefung.beendet_am ? ` ${t('am {datum}', { datum: datum(pruefung.beendet_am) })}` : ''}
+            {pruefung.beendet_am ? ` ${t('am {datum}', { datum: datum(geprueftAm(pruefung)) })}` : ''}
+            {pruefung.pruefdatum && pruefung.beendet_am ? ` ${t('(nacherfasst am {datum})', { datum: datum(pruefung.beendet_am) })}` : ''}
             {' · '}{pruefung.protokoll_nr
               ? `${t('Protokoll Nr. {nummer}', { nummer: pruefung.protokoll_nr })}${pruefung.revision ? ` ${t('(Revision {revision})', { revision: pruefung.revision })}` : ''}`
               : t('wird übertragen – die Protokollnummer folgt')}
@@ -607,6 +611,7 @@ export default function AnlagenPruefung() {
           antworten={antwortJe} neueMaengel={neueMaengel} altMaengel={altMaengel} altEntscheidungen={altEntscheidungen}
           ergebnis={pruefung.status === 'in_pruefung' ? ergebnis : pruefung.ergebnis ?? 'gruen'}
           pruefer={[prueferName, ...zugelassene.map((m) => d.namen?.get(m.benutzer_id) ?? t('Mitprüfer'))].join('; ')}
+          pruefdatum={(haupt ?? pruefung).pruefdatum}
           nummer={teil ? haupt?.protokoll_nr : pruefung.protokoll_nr}
           abgeschlossen={pruefung.status === 'geprueft' && !!(teil ? haupt?.abgeschlossen_am : pruefung.abgeschlossen_am)}
           teilVon={teil ? tueranlageText ?? t('Türanlage') : undefined}

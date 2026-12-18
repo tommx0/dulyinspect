@@ -587,4 +587,19 @@ export const PRUEFEN: Record<string, string> = {
   'Eintragen …': 'Enter …',
   // Prüfstand übernehmen, Wartung mit Inspektion (docs/KONZEPT-MELDER-STARTSTAND-UND-KOMBITERMIN.md)
   'inkl. {pruefart} v{version}': 'incl. {pruefart} v{version}',
+  // Prüfdatum einer Nacherfassung (handschriftliches Protokoll)
+  'Prüfdatum': 'Inspection date',
+  'Prüfdatum: heute': 'Inspection date: today',
+  'Prüfdatum: {datum}': 'Inspection date: {datum}',
+  'Ändern': 'Change',
+  'Anderes Prüfdatum …': 'Different inspection date …',
+  'Nacherfassung: geprüft am {datum}': 'Entered later: inspected on {datum}',
+  'Tag, an dem geprüft wurde': 'Day of the inspection',
+  'Für nachträglich erfasste Prüfungen, z. B. aus einem handschriftlichen Protokoll. Die nächste Fälligkeit zählt ab diesem Tag. Das Protokoll nennt auch den Tag der Erfassung, unterschrieben wird mit dem heutigen Datum.':
+    'For inspections entered later, e.g. from a handwritten report. The next due date counts from this day. The report also states the day of entry; signatures carry today’s date.',
+  'Bitte ein vollständiges Datum angeben.': 'Please enter a complete date.',
+  'Das Prüfdatum gilt für die ganze Türanlage. Bitte dort ändern.': 'The inspection date applies to the whole door system. Please change it there.',
+  '(nacherfasst am {datum})': '(entered on {datum})',
+  '(wird nacherfasst)': '(being entered later)',
+  'nacherfasst {datum}': 'entered {datum}',
 }

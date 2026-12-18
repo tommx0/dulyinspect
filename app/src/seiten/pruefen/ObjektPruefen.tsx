@@ -11,6 +11,7 @@ import { Formular } from '../../components/Formular'
 import { istBestandArt, nachPruefungAngelegt } from '../../lib/bestand'
 import { artDefinition } from '../../lib/anlagenarten'
 import { istTueranlage, tueranlageName, tuerPflicht } from '../../lib/tueranlage'
+import { faelligkeitsStichtag } from '../../lib/pruefdatum'
 import { ArtSymbol, EtikettText, PruefartSymbol, typOptionen, Weiter } from '../../components/Symbole'
 import { Badge, datum, Dialog, Fehler, Laden, Seite } from '../../components/ui'
 import { etikettTippfehler, normalisiereEtikett } from '../../lib/etikett'
@@ -404,7 +405,7 @@ export default function ObjektPruefen() {
         const s = staende.get(tueranlage.id)!
         const h = s.mitMir ?? s.laufend
         // Pflicht beim Abschluss: die beim Beginn fälligen Türen (vor dem Beginn: die jetzt fälligen)
-        const pflicht = alleTueren.filter((a) => tuerPflicht(a.naechste_pruefung_am, h?.begonnen_am ?? new Date(jetzt).toISOString()))
+        const pflicht = alleTueren.filter((a) => tuerPflicht(a.naechste_pruefung_am, h ? faelligkeitsStichtag(h) : new Date(jetzt).toISOString()))
         const erledigt = (a: Anlage) => !!h && pruefungen.some((x) => x.teil_von_id === h.id && x.anlage_id === a.id && (x.status === 'geprueft' || x.status === 'nicht_geprueft'))
         const naechste = alleTueren.map((a) => a.naechste_pruefung_am).filter((x): x is string => !!x).sort()[0]
         let badge
@@ -510,7 +511,8 @@ function stand(anlage: Anlage, pruefungen: Pruefung[], mitpruefer: Mitpruefer[],
   const laufende = ps.filter(laeuft).sort((a, b) => Number(b.pruefer_id === ich) - Number(a.pruefer_id === ich))
   const mitMir = laufende.find((p) => mitpruefer.some((m) => m.anlagenpruefung_id === p.id && m.benutzer_id === ich && m.status === 'zugelassen'))
   const ab = heuteBeginn()
-  const heute = ps.filter((p) => p.status === 'geprueft' && (p.abgeschlossen_am ?? p.beendet_am ?? '') >= ab)
+  // Heute nur nacherfasst (mit früherem Prüfdatum) ist nicht „heute geprüft“: dafür gilt die normale Fälligkeit
+  const heute = ps.filter((p) => p.status === 'geprueft' && !(p.pruefdatum && p.abgeschlossen_am) && (p.abgeschlossen_am ?? p.beendet_am ?? '') >= ab)
     .sort((a, b) => (b.beendet_am ?? '').localeCompare(a.beendet_am ?? ''))[0]
   const doppelt = ps.some((p) => (p.server_status ?? p.status) === 'duplikat' && !p.duplikat_geklaert)
   const neu = heute && !laufende.length ? nachPruefungAngelegt(elemente.filter((e) => e.anlage_id === anlage.id), heute, mitErgebnis.get(heute.id)) : []

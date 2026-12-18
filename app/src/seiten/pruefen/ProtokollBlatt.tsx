@@ -75,7 +75,7 @@ const ERGEBNIS_FARBE: Record<Ampel, string> = { gruen: 'border-green-700 text-gr
 
 export function ProtokollBlatt({
   pruefung, anlage, typName, typArt, pruefart, version, einschluss, abschnitte, antworten, neueMaengel, altMaengel, altEntscheidungen, ergebnis,
-  pruefer, nummer, abgeschlossen, teilVon, elemente, elementDef, elementListe = [], nurLesen, darfAltmaengel, onSetze, onStufe, onAnlagendaten, children,
+  pruefer, nummer, abgeschlossen, pruefdatum, teilVon, elemente, elementDef, elementListe = [], nurLesen, darfAltmaengel, onSetze, onStufe, onAnlagendaten, children,
 }: {
   pruefung: Pruefung
   anlage: Anlage
@@ -100,6 +100,8 @@ export function ProtokollBlatt({
   nummer?: string | null
   /** Protokoll ist abgeschlossen (bei einer Tür: die Türanlage) */
   abgeschlossen: boolean
+  /** Nacherfassung: Tag der Prüfung (bei einer Tür der der Türanlage) */
+  pruefdatum?: string | null
   /** Tür einer Türanlage: deren Name */
   teilVon?: string
   /** Abhak-Ansicht der Elemente (Leuchten, Melder …) */
@@ -161,7 +163,8 @@ export function ProtokollBlatt({
       ...art.felder.map((f): [string, ReactNode] => [f.text, feldText(f, eigenschaften[f.schluessel]) || fehlt]),
     ]),
     [nichtGeprueft ? t('Vermerkt von') : t('Prüfer'), pruefer],
-    [nichtGeprueft ? t('Vermerkt am') : t('Geprüft am'), pruefung.beendet_am ? zeit(pruefung.beendet_am) : t('läuft seit {zeit}', { zeit: zeit(pruefung.begonnen_am) })],
+    [nichtGeprueft ? t('Vermerkt am') : t('Geprüft am'), pruefdatum && !nichtGeprueft
+      ? `${datum(pruefdatum)} ${pruefung.beendet_am ? t('(nacherfasst am {datum})', { datum: datum(pruefung.beendet_am) }) : t('(wird nacherfasst)')}` : pruefung.beendet_am ? zeit(pruefung.beendet_am) : t('läuft seit {zeit}', { zeit: zeit(pruefung.begonnen_am) })],
     [t('Prüfgrundlage'), [pruefart?.name, t('Checkliste Version {version}', { version })].filter(Boolean).join(': ')
       + (einschluss ? `; ${t('inkl. {pruefart} v{version}', { pruefart: einschluss.name, version: einschluss.version })}` : '')],
     [t('Nächste Prüfung'), abgeschlossen ? datum(anlage.naechste_pruefung_am) : t('wird beim Abschluss berechnet')],

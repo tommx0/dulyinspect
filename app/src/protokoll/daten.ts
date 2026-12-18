@@ -103,6 +103,8 @@ interface Quelle {
   antworten(pruefIds: string[]): PromiseLike<Zeile<'antwort'>[]>
   /** Mängel der Anlagen ohne verworfene */
   maengel(anlageIds: string[]): PromiseLike<Zeile<'mangel'>[]>
+  /** Nacherfasstes Prüfdatum früherer Prüfungen (für „festgestellt am“ ihrer Mängel) */
+  pruefdaten(pruefIds: string[]): PromiseLike<{ id: string; pruefdatum: string | null }[]>
   elementErgebnisse(pruefIds: string[]): PromiseLike<Zeile<'element_ergebnis'>[]>
   elemente(anlageIds: string[]): PromiseLike<ElementZeile[]>
   gruppen(anlageIds: string[]): PromiseLike<(GruppeLage & { anlage_id: string })[]>
@@ -116,6 +118,7 @@ interface Quelle {
 const serverQuelle: Quelle = {
   antworten: (ids) => alleZu(ids, (block, von, bis) => supabase.from('antwort').select('*').in('anlagenpruefung_id', block).order('erstellt_am').order('id').range(von, bis)),
   maengel: (ids) => alleZu(ids, (block, von, bis) => supabase.from('mangel').select('*').in('anlage_id', block).neq('status', 'verworfen').order('erstellt_am').order('id').range(von, bis)),
+  pruefdaten: (ids) => alleZu(ids, (block, von, bis) => supabase.from('anlagenpruefung').select('id, pruefdatum').in('id', block).not('pruefdatum', 'is', null).order('id').range(von, bis)),
   elementErgebnisse: (ids) => alleZu(ids, (block, von, bis) => supabase.from('element_ergebnis').select('*').in('anlagenpruefung_id', block).order('erstellt_am').order('id').range(von, bis)),
   elemente: (ids) => alleZu(ids, (block, von, bis) => supabase.from('anlage_element').select('id, anlage_id, gruppe, nummer, elementart, ort, code, aktiv, zuletzt_geprueft_am, eigenschaften, stand_uebernommen')
     .in('anlage_id', block).order('id').range(von, bis)),
@@ -129,6 +132,7 @@ const serverQuelle: Quelle = {
 const geraetQuelle: Quelle = {
   antworten: async (ids) => entschluesseln('antwort', await db.antworten.where('anlagenpruefung_id').anyOf(ids).toArray()),
   maengel: async (ids) => entschluesseln('mangel', (await db.maengel.where('anlage_id').anyOf(ids).toArray()).filter((m) => m.status !== 'verworfen')),
+  pruefdaten: async (ids) => (await db.pruefungen.bulkGet(ids)).flatMap((p) => (p ? [{ id: p.id, pruefdatum: p.pruefdatum ?? null }] : [])),
   elementErgebnisse: async (ids) => entschluesseln('element_ergebnis', await db.elementErgebnisse.where('anlagenpruefung_id').anyOf(ids).toArray()),
   elemente: async (ids) => entschluesseln('anlage_element', await db.elemente.where('anlage_id').anyOf(ids).toArray()),
   gruppen: (ids) => db.gruppen.where('anlage_id').anyOf(ids).toArray(),
@@ -238,6 +242,8 @@ async function sachkundeLaden(personen: { id: string; hinweis: string | null }[]
 async function anlagenAufbereiten(pruefungen: PruefungZeile[], o: {
   /** Stand der Elemente im Zyklus zu diesem Tag (JJJJ-MM-TT) */
   stichtag: string
+  /** Nacherfassung: Tag der Prüfung, auch für die Türen einer Türanlage */
+  pruefdatum?: string | null
   /** Mängel, die vor diesem Zeitpunkt erfasst wurden, stammen aus früheren Prüfungen */
   beginn: (p: PruefungZeile) => number
   person: (id: string, art: string | null | undefined) => ProtokollPerson
@@ -259,6 +265,8 @@ async function anlagenAufbereiten(pruefungen: PruefungZeile[], o: {
   // Prüfarten, die eine Prüfung mit abdeckt (Wartung schließt Inspektion ein)
   const eingeschlossenIds = [...new Set(pruefungen.map((p) => p.pruefart?.schliesst_ein_id).filter((x): x is string => !!x))]
   const eingeschlossen = eingeschlossenIds.length ? await q.pruefarten(eingeschlossenIds) : []
+  const fruehere = [...new Set(maengel.map((m) => m.entdeckt_in).filter((id) => !pruefIds.includes(id)))]
+  const pruefdatumVon = new Map((fruehere.length ? await q.pruefdaten(fruehere) : []).map((p) => [p.id, p.pruefdatum]))
   const bezugIds = [...maengel.map((m) => m.id), ...antworten.map((a) => a.id)]
   const fotos = bezugIds.length ? await q.fotos(bezugIds) : []
   const fotoUrl = new Map<string, string>()
@@ -275,7 +283,7 @@ async function anlagenAufbereiten(pruefungen: PruefungZeile[], o: {
     const punktText = (id: string | null) => (id ? punkte.find((x) => x.id === id)?.text ?? null : null)
     const alsMangel = (m: (typeof maengel)[number]): ProtokollMangel => ({
       id: m.id, stufe: m.stufe, beschreibung: m.beschreibung, punktId: m.punkt_id, punktText: punktText(m.punkt_id), status: m.status,
-      festgestelltAm: m.erstellt_am, fotos: fotosVon(m.id),
+      festgestelltAm: pruefdatumVon.get(m.entdeckt_in) ?? m.erstellt_am, fotos: fotosVon(m.id),
     })
     const eigeneAntworten = antworten.filter((a) => a.anlagenpruefung_id === p.id)
     const mit = o.mitpruefer(p)
@@ -292,6 +300,7 @@ async function anlagenAufbereiten(pruefungen: PruefungZeile[], o: {
       beteiligt: mit.entfernt.map((id) => ({ ...o.person(id, art), unterschrift: null, unterschriebenAm: null })),
       ...(erfasser ? { geprueftVon: erfasser.map((id) => o.person(id, art)) } : {}),
       beendetAm: p.beendet_am,
+      pruefdatum: o.pruefdatum ?? null,
       ergebnis: p.ergebnis as Ampel | null,
       ergebnisAuto: p.ergebnis_auto as Ampel | null,
       ergebnisBegruendung: p.ergebnis_begruendung,
@@ -479,7 +488,8 @@ async function pruefprotokollZusammenstellen(x: {
   })
   const beginn = new Date(p.begonnen_am).getTime()
   const { anlagen, antworten, maengel, elemente } = await anlagenAufbereiten(istTueranlage ? teile : [p], {
-    stichtag: p.abgeschlossen_am.slice(0, 10),
+    stichtag: p.pruefdatum ?? p.abgeschlossen_am.slice(0, 10),
+    pruefdatum: p.pruefdatum,
     beginn: () => beginn,
     person,
     mitpruefer: () => ({
@@ -508,7 +518,7 @@ async function pruefprotokollZusammenstellen(x: {
     revisionen: revisionen.map((r) => ({ revision: r.revision, grund: r.grund, am: r.am, von: r.benutzer?.name ?? tIn(sp, 'Admin') })),
     kunde: kundeDaten(objekt.endkunde!),
     objekt: { name: objekt.name, strasse: objekt.strasse, plz: objekt.plz, ort: objekt.ort },
-    begonnenAm: p.begonnen_am, abgeschlossenAm: p.abgeschlossen_am,
+    pruefdatum: p.pruefdatum, begonnenAm: p.begonnen_am, abgeschlossenAm: p.abgeschlossen_am,
     leiter: hauptpruefer,
     teilnehmer: [hauptpruefer, ...(tueranlage?.mitpruefer ?? anlagen[0]?.mitpruefer ?? [])],
     bemerkung: null,

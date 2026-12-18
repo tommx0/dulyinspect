@@ -55,6 +55,8 @@ export interface ProtokollAnlage {
   /** Name der Prüfart, die diese Prüfung mit abdeckt (z. B. Wartung schließt Inspektion ein) */
   schliesstEin?: string | null
   beendetAm: string | null
+  /** Nacherfassung: Tag, an dem wirklich geprüft wurde (JJJJ-MM-TT) */
+  pruefdatum?: string | null
   ergebnis: Ampel | null
   ergebnisAuto: Ampel | null
   ergebnisBegruendung: string | null
@@ -156,6 +158,8 @@ export interface ProtokollDaten {
   revisionen: { revision: number; grund: string; am: string; von: string }[]
   kunde: { name: string; strasse: string | null; plz: string | null; ort: string | null; ansprechpartner: string | null }
   objekt: { name: string; strasse: string | null; plz: string | null; ort: string | null }
+  /** Nacherfassung: Tag, an dem wirklich geprüft wurde (JJJJ-MM-TT); sonst gilt begonnenAm bis abgeschlossenAm */
+  pruefdatum?: string | null
   begonnenAm: string
   abgeschlossenAm: string
   leiter: ProtokollPerson
