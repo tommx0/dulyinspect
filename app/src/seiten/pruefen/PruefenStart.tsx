@@ -5,7 +5,7 @@ import { useAuth } from '../../auth'
 import { bestaetigen } from '../../components/Bestaetigung'
 import { ArtSymbol, EtikettText, ObjektSymbol, Weiter } from '../../components/Symbole'
 import { AnsichtWahl, Badge, datum, Fehler, Kacheln, Leer, Seite } from '../../components/ui'
-import { fehlertext, supabase } from '../../lib/supabase'
+import { fehlertext, supabase, type Zeile } from '../../lib/supabase'
 import { TUERANLAGE_TYP, tueranlageName, tuerPflicht } from '../../lib/tueranlage'
 import { arbeitsliste, VORAUS_TAGE, ZURUECK_TAGE, type AnlageKurz, type PruefungKurz } from '../../lib/arbeitsliste'
 import { Arbeitsliste } from './Arbeitsliste'
@@ -18,11 +18,19 @@ import { tb } from '../../lib/begriffe'
 import { t } from '../../lib/sprache'
 import { useAnsicht } from '../../lib/ansicht'
 import { entschluesselt } from '../../lib/entschluesselt'
+import { seitenweise } from '../../lib/seitenweise'
 import { ausAbgeschlossenerPruefung } from '../../lib/maengel'
 import { nachName } from '../../lib/sortierung'
 import { entschluesseln } from '../../lib/verschluesselung'
 
 type Typ = { name: string; art: string; anzahl: number }
+// Zeilen der Serverabfragen (Objektauswahl und Arbeitsliste)
+type AnlageRoh = Pick<Zeile<'anlage'>, 'id' | 'objekt_id' | 'etikett_id' | 'kunden_bezeichnung' | 'teil_von_id' | 'naechste_pruefung_am' | 'letzte_pruefung_am'>
+  & { anlagentyp: { anlagenart: string } | null }
+type PruefungRoh = Pick<Zeile<'anlagenpruefung'>, 'id' | 'status' | 'ergebnis' | 'nicht_geprueft_grund' | 'begonnen_am' | 'beendet_am' | 'teil_von_id' | 'pruefer_id'>
+  & { pruefer: { name: string } | null; anlage: AnlageRoh }
+type MangelRoh = Pick<Zeile<'mangel'>, 'anlage_id' | 'stufe' | 'beschreibung' | 'erstellt_am'>
+  & { anlage: Omit<AnlageRoh, 'id' | 'naechste_pruefung_am' | 'letzte_pruefung_am'>; fund: { status: string; haupt: { status: string } | null } | null }
 type ObjektZeile = { id: string; name: string; ort: string | null; kunde: string; typen: Typ[]; laufend?: { anzahl: number; pruefer: string[] }
   /** Anlagen mit offenem Mangel aus einer abgeschlossenen Prüfung */
   nachpruefen?: number }
@@ -179,17 +187,17 @@ export default function PruefenStart() {
           entschluesselt('objekt', supabase.from('objekt').select('id, name, ort, endkunde(id, name), anlage(anlagentyp(name, anlagenart))').eq('aktiv', true).eq('anlage.status', 'aktiv')),
           supabase.from('anlagenpruefung').select('pruefer:benutzer!anlagenpruefung_pruefer_id_fkey(name), anlage!inner(objekt_id)')
             .is('session_id', null).is('teil_von_id', null).eq('status', 'in_pruefung'),
-          entschluesselt('mangel', supabase.from('mangel')
+          seitenweise<MangelRoh>((von, bis) => entschluesselt('mangel', supabase.from('mangel')
             .select('anlage_id, stufe, beschreibung, erstellt_am, anlage!inner(objekt_id, etikett_id, kunden_bezeichnung, teil_von_id, status, anlagentyp(anlagenart)), fund:entdeckt_in(status, haupt:teil_von_id(status))')
-            .in('status', ['offen', 'behoben']).eq('anlage.status', 'aktiv').limit(5000)),
+            .in('status', ['offen', 'behoben']).eq('anlage.status', 'aktiv').order('id').range(von, bis))).catch(() => []),
           // Arbeitsliste: anstehende Anlagen und Türen, laufende und kürzlich beendete Prüfungen
-          entschluesselt('anlage', supabase.from('anlage')
+          seitenweise<AnlageRoh>((von, bis) => entschluesselt('anlage', supabase.from('anlage')
             .select('id, objekt_id, etikett_id, kunden_bezeichnung, teil_von_id, naechste_pruefung_am, letzte_pruefung_am, anlagentyp(anlagenart)')
             .eq('status', 'aktiv').neq('anlagentyp_id', TUERANLAGE_TYP)
-            .or(`naechste_pruefung_am.is.null,naechste_pruefung_am.lte.${tagVerschoben(VORAUS_TAGE)}`).limit(5000)),
-          entschluesselt('anlagenpruefung', supabase.from('anlagenpruefung')
+            .or(`naechste_pruefung_am.is.null,naechste_pruefung_am.lte.${tagVerschoben(VORAUS_TAGE)}`).order('id').range(von, bis))).catch(() => []),
+          seitenweise<PruefungRoh>((von, bis) => entschluesselt('anlagenpruefung', supabase.from('anlagenpruefung')
             .select('id, status, ergebnis, nicht_geprueft_grund, begonnen_am, beendet_am, teil_von_id, pruefer_id, pruefer:benutzer!anlagenpruefung_pruefer_id_fkey(name), anlage!inner(id, objekt_id, etikett_id, kunden_bezeichnung, teil_von_id, naechste_pruefung_am, letzte_pruefung_am, anlagentyp(anlagenart))')
-            .is('session_id', null).neq('status', 'duplikat').or(`status.eq.in_pruefung,beendet_am.gte.${tagVerschoben(-ZURUECK_TAGE)}`).limit(3000)),
+            .is('session_id', null).neq('status', 'duplikat').or(`status.eq.in_pruefung,beendet_am.gte.${tagVerschoben(-ZURUECK_TAGE)}`).order('id').range(von, bis))).catch(() => []),
         ])
         if (!aktiv) return
         if (o.error) return setFehler(fehlertext(o.error))
@@ -200,22 +208,21 @@ export default function PruefenStart() {
           if (x.pruefer?.name && !l.pruefer.includes(x.pruefer.name)) l.pruefer.push(x.pruefer.name)
           laufendJe.set(x.anlage.objekt_id, l)
         }
-        const liste = nachpruefungen((m.data ?? []).map((x) => ({ anlage_id: x.anlage_id, objekt_id: x.anlage.objekt_id, stufe: x.stufe, beschreibung: x.beschreibung,
+        const liste = nachpruefungen(m.map((x) => ({ anlage_id: x.anlage_id, objekt_id: x.anlage.objekt_id, stufe: x.stufe, beschreibung: x.beschreibung,
           erstellt_am: x.erstellt_am, etikett: x.anlage.etikett_id, bezeichnung: x.anlage.kunden_bezeichnung, art: x.anlage.anlagentyp?.anlagenart,
           tuer: !!x.anlage.teil_von_id, fund: x.fund ?? undefined })))
         setNachpruefListe(liste)
-        const anlageKurz = (a: { id: string; objekt_id: string; etikett_id: string | null; kunden_bezeichnung: string | null; teil_von_id: string | null
-          naechste_pruefung_am: string | null; letzte_pruefung_am: string | null; anlagentyp: { anlagenart: string } | null }): AnlageKurz =>
+        const anlageKurz = (a: AnlageRoh): AnlageKurz =>
           ({ id: a.id, objekt_id: a.objekt_id, etikett_id: a.etikett_id, kunden_bezeichnung: a.kunden_bezeichnung, art: a.anlagentyp?.anlagenart,
             teil_von_id: a.teil_von_id, naechste_pruefung_am: a.naechste_pruefung_am, letzte_pruefung_am: a.letzte_pruefung_am })
         // Prüfungen auf diesem Gerät sind womöglich noch nicht übertragen (z. B. eben „Tür fertig“): ihr Stand gilt
         const geraet = await arbeitLokal([...(lokal ?? [])].map((x) => x.id))
         if (!aktiv) return
-        const pruefungen = new Map((pr.data ?? []).map((p): [string, PruefungKurz] => [p.id, { id: p.id, status: p.status, ergebnis: p.ergebnis,
+        const pruefungen = new Map(pr.map((p): [string, PruefungKurz] => [p.id, { id: p.id, status: p.status, ergebnis: p.ergebnis,
           nicht_geprueft_grund: p.nicht_geprueft_grund, begonnen_am: p.begonnen_am, beendet_am: p.beendet_am, teil_von_id: p.teil_von_id,
           pruefer_id: p.pruefer_id, pruefer: p.pruefer?.name ?? t('Kollege'), anlage: anlageKurz(p.anlage) }]))
         for (const p of geraet.pruefungen) pruefungen.set(p.id, { ...p, pruefer: pruefungen.get(p.id)?.pruefer ?? p.pruefer })
-        setArbeitBasis({ anlagen: (an.data ?? []).map(anlageKurz), pruefungen: [...pruefungen.values()] })
+        setArbeitBasis({ anlagen: an.map(anlageKurz), pruefungen: [...pruefungen.values()] })
         const nachpruefenJe = nachpruefenZaehlen(liste)
         setObjekte(nachName(o.data).map((x) => ({
           id: x.id, name: x.name, ort: x.ort, kunde: x.endkunde?.name ?? '', typen: typenZaehlen(x.anlage.map((a) => a.anlagentyp)), laufend: laufendJe.get(x.id),

@@ -13,12 +13,14 @@ import { melderQrInhalt } from '../lib/melderCode'
 import QRCode from 'qrcode'
 import { erscheinungsbildLaden, logoPdfUrl } from '../lib/erscheinungsbild'
 import { anlageVergleich } from '../lib/sortierung'
+import { alleZu } from '../lib/alleZu'
 import { entschluesselt } from '../lib/entschluesselt'
+import { seitenweise } from '../lib/seitenweise'
 import { supabase, type Zeile } from '../lib/supabase'
 import { dateiEntschluesseln, entschluesseln, GesperrtFehler, holen, istDateiNichtLesbar, istNichtLesbar } from '../lib/verschluesselung'
 import { gebietsschema, sprache, t, tIn, type Sprache } from '../lib/sprache'
 import { db, type Pruefung } from '../offline/db'
-import { aenderungenZusammenfassen, type AenderungKontext } from './aenderungen'
+import { aenderungenZusammenfassen, type AenderungKontext, type AenderungZeile } from './aenderungen'
 import { protokollSprache } from './pdfDoc'
 import type { Ampel, ProtokollAenderung, ProtokollDaten, ProtokollMangel, ProtokollPerson, ProtokollAnlage, ProtokollElemente, ProtokollTueranlage } from './typen'
 
@@ -110,15 +112,16 @@ interface Quelle {
   datei(bucket: 'fotos' | 'unterschriften', pfad: string | null | undefined, alsFoto?: boolean): PromiseLike<string | null>
 }
 
+/** Immer vollständig (der Server liefert höchstens 1000 Zeilen auf einmal): das Protokoll ist danach unveränderlich. In der Reihenfolge der Erfassung. */
 const serverQuelle: Quelle = {
-  antworten: (ids) => supabase.from('antwort').select('*').in('anlagenpruefung_id', ids).then(pruefe),
-  maengel: (ids) => supabase.from('mangel').select('*').in('anlage_id', ids).neq('status', 'verworfen').then(pruefe),
-  elementErgebnisse: (ids) => supabase.from('element_ergebnis').select('*').in('anlagenpruefung_id', ids).limit(20000).then(pruefe),
-  elemente: (ids) => supabase.from('anlage_element').select('id, anlage_id, gruppe, nummer, elementart, ort, code, aktiv, zuletzt_geprueft_am, eigenschaften, stand_uebernommen')
-    .in('anlage_id', ids).limit(20000).then(pruefe),
-  gruppen: (ids) => supabase.from('anlage_gruppe').select('anlage_id, name, gebaeude, etage').in('anlage_id', ids).limit(20000).then(pruefe),
+  antworten: (ids) => alleZu(ids, (block, von, bis) => supabase.from('antwort').select('*').in('anlagenpruefung_id', block).order('erstellt_am').order('id').range(von, bis)),
+  maengel: (ids) => alleZu(ids, (block, von, bis) => supabase.from('mangel').select('*').in('anlage_id', block).neq('status', 'verworfen').order('erstellt_am').order('id').range(von, bis)),
+  elementErgebnisse: (ids) => alleZu(ids, (block, von, bis) => supabase.from('element_ergebnis').select('*').in('anlagenpruefung_id', block).order('erstellt_am').order('id').range(von, bis)),
+  elemente: (ids) => alleZu(ids, (block, von, bis) => supabase.from('anlage_element').select('id, anlage_id, gruppe, nummer, elementart, ort, code, aktiv, zuletzt_geprueft_am, eigenschaften, stand_uebernommen')
+    .in('anlage_id', block).order('id').range(von, bis)),
+  gruppen: (ids) => alleZu(ids, (block, von, bis) => supabase.from('anlage_gruppe').select('anlage_id, name, gebaeude, etage').in('anlage_id', block).order('id').range(von, bis)),
   pruefarten: (ids) => supabase.from('pruefart').select('id, name').in('id', ids).then(pruefe),
-  fotos: (ids) => supabase.from('foto').select('*').in('bezug_id', ids).order('aufgenommen_am').then(pruefe),
+  fotos: (ids) => alleZu(ids, (block, von, bis) => supabase.from('foto').select('*').in('bezug_id', block).order('aufgenommen_am').order('id').range(von, bis)),
   datei,
 }
 
@@ -432,8 +435,8 @@ export async function pruefprotokollDatenLaden(pruefungId: string): Promise<Prot
       .eq('anlagenpruefung_id', p.id).in('status', ['zugelassen', 'entfernt']).order('angefragt_am').then(pruefe),
     supabase.from('anlagenpruefung_revision').select('revision, grund, am, benutzer(name)').eq('anlagenpruefung_id', p.id).order('revision').then(pruefe),
     p.revision > 0
-      ? supabase.from('anlagenpruefung_aenderung').select('tabelle, datensatz_id, aktion, alt, neu, von, am')
-        .eq('anlagenpruefung_id', p.id).eq('revision', p.revision).order('am').limit(5000).then(pruefe)
+      ? seitenweise<AenderungZeile>((von, bis) => supabase.from('anlagenpruefung_aenderung').select('tabelle, datensatz_id, aktion, alt, neu, von, am')
+        .eq('anlagenpruefung_id', p.id).eq('revision', p.revision).order('am').order('id').range(von, bis))
       : [],
     logoLaden(),
   ])
@@ -574,12 +577,13 @@ export async function pruefprotokollDatenLokal(pruefungId: string): Promise<Prot
 
 /** Alle, die an den Teilprüfungen erfasst haben (für ihre Namen). */
 async function erfasserLaden(pruefIds: string[]): Promise<string[]> {
+  type Erfasst = { erfasst_von: string }
   const [a, m, e] = await Promise.all([
-    supabase.from('antwort').select('erfasst_von').in('anlagenpruefung_id', pruefIds).not('erfasst_von', 'is', null).then(pruefe),
-    supabase.from('mangel').select('erfasst_von').in('entdeckt_in', pruefIds).not('erfasst_von', 'is', null).then(pruefe),
-    supabase.from('element_ergebnis').select('erfasst_von').in('anlagenpruefung_id', pruefIds).not('erfasst_von', 'is', null).limit(20000).then(pruefe),
+    alleZu<Erfasst>(pruefIds, (ids, von, bis) => supabase.from('antwort').select('erfasst_von').in('anlagenpruefung_id', ids).not('erfasst_von', 'is', null).order('id').range(von, bis)),
+    alleZu<Erfasst>(pruefIds, (ids, von, bis) => supabase.from('mangel').select('erfasst_von').in('entdeckt_in', ids).not('erfasst_von', 'is', null).order('id').range(von, bis)),
+    alleZu<Erfasst>(pruefIds, (ids, von, bis) => supabase.from('element_ergebnis').select('erfasst_von').in('anlagenpruefung_id', ids).not('erfasst_von', 'is', null).order('id').range(von, bis)),
   ])
-  return [...new Set([...a, ...m, ...e].map((x) => x.erfasst_von!))]
+  return [...new Set([...a, ...m, ...e].map((x) => x.erfasst_von))]
 }
 
 /** Name, Ergebnis und Personen der Türanlage fürs Protokoll (ihre Türen kommen aus `anlagenAufbereiten`). */
@@ -617,8 +621,8 @@ function aenderungKontext(x: {
 
 /** Änderungen aller Revisionen einer Prüfung (vom Server), je Revision zusammengefasst. */
 export async function aenderungenLaden(pruefungId: string): Promise<Map<number, ProtokollAenderung[]>> {
-  const zeilen = pruefe(await supabase.from('anlagenpruefung_aenderung').select('revision, tabelle, datensatz_id, aktion, alt, neu, von, am')
-    .eq('anlagenpruefung_id', pruefungId).order('am').limit(5000))
+  const zeilen = await seitenweise<AenderungZeile & { revision: number }>((von, bis) => supabase.from('anlagenpruefung_aenderung').select('revision, tabelle, datensatz_id, aktion, alt, neu, von, am')
+    .eq('anlagenpruefung_id', pruefungId).order('am').order('id').range(von, bis))
   if (!zeilen.length) return new Map()
   const p = pruefe(await supabase.from('anlagenpruefung').select('anlage_id, anlage(anlagentyp(anlagenart)), pruefart(schliesst_ein_id), checkliste_version:checkliste_version!checkliste_version_id(punkte), einschluss:checkliste_version!einschluss_version_id(punkte)').eq('id', pruefungId).single())
   // Türanlage: die Änderungen betreffen ihre Türen (Teilprüfungen)
@@ -629,9 +633,9 @@ export async function aenderungenLaden(pruefungId: string): Promise<Map<number, 
   const pruefIds = teile.length ? teile.map((t) => t.id) : [pruefungId]
   const personen = [...new Set(zeilen.map((z) => z.von).filter((x): x is string => !!x))]
   const [elemente, maengel, antworten, benutzer] = await Promise.all([
-    supabase.from('anlage_element').select('id, gruppe, nummer').in('anlage_id', anlageIds).limit(20000).then(pruefe),
-    supabase.from('mangel').select('id, beschreibung, entdeckt_in').in('anlage_id', anlageIds).then(pruefe),
-    supabase.from('antwort').select('id, punkt_id, anlagenpruefung_id').in('anlagenpruefung_id', pruefIds).then(pruefe),
+    alleZu<Pick<Zeile<'anlage_element'>, 'id' | 'gruppe' | 'nummer'>>(anlageIds, (ids, von, bis) => supabase.from('anlage_element').select('id, gruppe, nummer').in('anlage_id', ids).order('id').range(von, bis)),
+    alleZu<Pick<Zeile<'mangel'>, 'id' | 'beschreibung' | 'entdeckt_in'>>(anlageIds, (ids, von, bis) => supabase.from('mangel').select('id, beschreibung, entdeckt_in').in('anlage_id', ids).order('id').range(von, bis)),
+    alleZu<Pick<Zeile<'antwort'>, 'id' | 'punkt_id' | 'anlagenpruefung_id'>>(pruefIds, (ids, von, bis) => supabase.from('antwort').select('id, punkt_id, anlagenpruefung_id').in('anlagenpruefung_id', ids).order('id').range(von, bis)),
     personen.length ? supabase.from('benutzer').select('id, name').in('id', personen).then(pruefe) : [],
   ])
   const k = aenderungKontext({

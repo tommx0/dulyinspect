@@ -15,6 +15,7 @@ import { demoKnopf } from '../lib/demo'
 import { TUERANLAGE_TYP } from '../lib/tueranlage'
 import { istBestandArt } from '../lib/bestand'
 import { entschluesselt } from '../lib/entschluesselt'
+import { seitenweise } from '../lib/seitenweise'
 import { useAbfrage } from '../lib/useAbfrage'
 import { useAustausch } from '../lib/useAustausch'
 import { Auswahl } from '../components/Auswahl'
@@ -54,11 +55,12 @@ export default function Anlagen() {
   const [ansicht, setAnsicht] = useAnsicht('anlagen')
   const [heute] = useState(() => new Date().toISOString().slice(0, 10))
 
-  const liste = useAbfrage(() => entschluesselt('anlage', supabase.from('anlage')
+  const liste = useAbfrage(async () => ({ data: await seitenweise<Zeile>((von, bis) => entschluesselt('anlage', supabase.from('anlage')
     .select('*, anlagentyp(name, kategorie, anlagenart, pruefart(id, name, intervall_monate, reihenfolge, aktiv)), anlage_faelligkeit(pruefart_id, intervall_monate), anlage_element(count), objekt(id, name, strasse, plz, ort, endkunde(id, name))')
-    .neq('anlagentyp_id', TUERANLAGE_TYP).order('etikett_id').limit(10000)))
+    .neq('anlagentyp_id', TUERANLAGE_TYP).order('etikett_id').order('id').range(von, bis))), error: null }))
   const austausch = useAustausch()
-  const maengel = useAbfrage(() => supabase.from('mangel').select('anlage_id').in('status', ['offen', 'behoben']).limit(20000))
+  const maengel = useAbfrage(async () => ({ data: await seitenweise<{ anlage_id: string }>((von, bis) =>
+    supabase.from('mangel').select('anlage_id').in('status', ['offen', 'behoben']).order('id').range(von, bis)), error: null }))
 
   const offeneMaengel = useMemo(() => {
     const m = new Map<string, number>()
@@ -66,7 +68,7 @@ export default function Anlagen() {
     return m
   }, [maengel.daten])
 
-  const alle = useMemo(() => (liste.daten ?? []) as unknown as Zeile[], [liste.daten])
+  const alle = useMemo(() => liste.daten ?? [], [liste.daten])
   const kunden = useMemo(() => [...new Set(alle.map((z) => z.objekt?.endkunde?.name).filter(Boolean))].sort() as string[], [alle])
   const typen = useMemo(() => [...new Set(alle.map((z) => z.anlagentyp?.name).filter(Boolean))].sort() as string[], [alle])
 

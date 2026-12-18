@@ -18,12 +18,12 @@ import { eigenerMandantencode } from '../lib/mandantencode'
 import { nameVergleich } from '../lib/sortierung'
 import { supabase } from '../lib/supabase'
 import { TUERANLAGE_TYP } from '../lib/tueranlage'
+import { seitenweise } from '../lib/seitenweise'
 import { useAbfrage } from '../lib/useAbfrage'
 
 const SPEICHER = 'tuerpruefung:gesamtliste'
 /** So viele Zeilen zeigt die Seite zunächst (der Export enthält immer alle). */
 const ANZEIGE = 500
-const SEITE = 1000
 
 type Einstellung = { ebenen: Ebene[]; inaktive: boolean }
 
@@ -34,18 +34,6 @@ function geladen(): Einstellung {
     if (ebenen.length) return { ebenen, inaktive: !!x?.inaktive }
   } catch { /* nicht verfügbar */ }
   return { ebenen: [...EBENEN], inaktive: false }
-}
-
-/** Alle Zeilen einer Abfrage seitenweise (der Server liefert höchstens 1000 auf einmal). */
-async function seitenweise<T>(abfrage: (von: number, bis: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
-  const alle: T[] = []
-  for (let von = 0; ; von += SEITE) {
-    const { data, error } = await abfrage(von, von + SEITE - 1)
-    if (error) throw error
-    const liste = (data ?? []) as T[]
-    alle.push(...liste)
-    if (liste.length < SEITE) return alle
-  }
 }
 
 async function laden(): Promise<{ data: Daten; error: null }> {

@@ -14,6 +14,7 @@ import { artDefinition } from '../lib/anlagenarten'
 import { entschluesselt } from '../lib/entschluesselt'
 import { nachName } from '../lib/sortierung'
 import { t } from '../lib/sprache'
+import { seitenweise } from '../lib/seitenweise'
 import { useAbfrage } from '../lib/useAbfrage'
 import { verschluesseln } from '../lib/verschluesselung'
 import { KUNDE_FELDER } from '../seiten/Kunden'
@@ -124,8 +125,8 @@ export function AnlageNeuDialog({ offen, objektId, onFertig, onSchliessen }: {
   if (wahl.offen !== offen) setWahl({ offen, id: objektId ?? '' })
   const objektWahl = wahl.id
   const setObjektWahl = (id: string) => setWahl((w) => ({ ...w, id }))
-  const bestand = useAbfrage(() => supabase.from('anlage').select('gebaeude, etage, hersteller, modell, eigenschaften, anlagentyp(anlagenart)')
-    .in('objekt_id', objektWahl ? [objektWahl] : []).neq('anlagentyp_id', TUERANLAGE_TYP).limit(5000), [objektWahl])
+  const bestand = useAbfrage(async () => ({ data: await seitenweise<Omit<AnlageWerte, 'art'> & { anlagentyp: { anlagenart: string } | null }>((von, bis) => supabase.from('anlage').select('gebaeude, etage, hersteller, modell, eigenschaften, anlagentyp(anlagenart)')
+    .in('objekt_id', objektWahl ? [objektWahl] : []).neq('anlagentyp_id', TUERANLAGE_TYP).order('id').range(von, bis)), error: null }), [objektWahl])
   // Auswahl in Gebäude, Etage, Hersteller, Modell und Antrieb: Werte der Anlagen im gewählten Objekt
   const vorhandene = useMemo((): AnlageWerte[] => (bestand.daten ?? []).map((a) => ({ ...a, art: a.anlagentyp?.anlagenart })), [bestand.daten])
 

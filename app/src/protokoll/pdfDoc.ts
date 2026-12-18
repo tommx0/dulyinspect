@@ -15,7 +15,8 @@ export function pdfSicher(text: string): string {
   // Emojis und sonstige Symbole außerhalb der Schrift entfernen (Buchstaben, Ziffern, Satzzeichen, €, °, ², ³ bleiben)
   return t.replace(/(?:[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]|\u{FE0F}|\u{200D})/gu, '')
 }
-function bereinigt<T>(x: T): T {
+/** pdfSicher für alle Texte eines Objekts (Bilder als data:-URL bleiben) */
+export function bereinigt<T>(x: T): T {
   if (typeof x === 'string') return (x.startsWith('data:') ? x : pdfSicher(x)) as T
   if (Array.isArray(x)) return x.map(bereinigt) as T
   if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, bereinigt(v)])) as T

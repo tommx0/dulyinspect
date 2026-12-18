@@ -25,6 +25,29 @@ const ART: Record<ArtSchluessel, { symbol: LucideIcon; farbe: string; kraeftig: 
   feuerloescher: { symbol: FireExtinguisher, farbe: 'bg-rose-50 text-rose-700 ring-rose-200', kraeftig: 'bg-rose-500', strich: 'stroke-rose-500' },
 }
 
+// Kachelfarben aus ART als Hexwerte (Fläche, Symbol, Rand) für den Export als PDF und PNG
+const ART_HEX: Record<ArtSchluessel, [flaeche: string, symbol: string, rand: string]> = {
+  tuer: ['#f1f5f9', '#314158', '#e2e8f0'],
+  tueranlage: ['#f0fdfa', '#00786f', '#96f7e4'],
+  sicherheitsbeleuchtung: ['#ecfdf5', '#007a55', '#a4f4cf'],
+  bma: ['#fef2f2', '#c10007', '#ffc9c9'],
+  ema: ['#eef2ff', '#432dd7', '#c6d2ff'],
+  rwa: ['#f0f9ff', '#0069a8', '#b8e6fe'],
+  rauchwarnmelder: ['#fffbeb', '#bb4d00', '#fee685'],
+  elektro: ['#fefce8', '#a65f00', '#ffdf20'],
+  geraete: ['#f5f3ff', '#7008e7', '#ddd6ff'],
+  pv: ['#fff7ed', '#ca3500', '#ffd6a7'],
+  brandschutz: ['#f5f5f4', '#44403b', '#d6d3d1'],
+  feuerloescher: ['#fff1f2', '#c70036', '#ffccd3'],
+}
+
+/** Symbol und Farben der Kachel einer Anlagenart für den Export (wie <ArtSymbol>). */
+export function artKachel(art: string | null | undefined): { symbol: LucideIcon; flaeche: string; schrift: string; rand: string } {
+  const a = artDefinition(art).schluessel
+  const [flaeche, schrift, rand] = ART_HEX[a]
+  return { symbol: ART[a].symbol, flaeche, schrift, rand }
+}
+
 /** Volle Farbe einer Anlagenart für Diagramme: Fläche (`kraeftig`) und SVG-Strich (`strich`). */
 export function artFarbe(art: string | null | undefined): { kraeftig: string; strich: string } {
   return ART[artDefinition(art).schluessel]

@@ -10,6 +10,7 @@ import { entschluesselt } from '../lib/entschluesselt'
 import type { Ampel } from '../lib/pruefung'
 import { supabase } from '../lib/supabase'
 import { tueranlageName } from '../lib/tueranlage'
+import { seitenweise } from '../lib/seitenweise'
 import { useAbfrage } from '../lib/useAbfrage'
 import { protokollLinks } from '../protokoll/erzeugen'
 import { AMPEL_TEXT } from './pruefen/ampel'
@@ -33,15 +34,15 @@ export default function ProtokollListe() {
   const [urls, setUrls] = useState<Record<string, string>>({})
   const [laedt, setLaedt] = useState('')
 
-  const liste = useAbfrage(() => entschluesselt('protokoll', supabase.rpc('protokoll_liste')
+  const liste = useAbfrage(async () => ({ data: await seitenweise<Zeile>((von, bis) => entschluesselt('protokoll', supabase.rpc('protokoll_liste')
     .select('id, art, revision, storage_pfad, sha256, erzeugt_am, ergebnis, unterzeichner, '
       + 'session(id, protokoll_nr, abgeschlossen_am, revision, leiter_id, objekt(id, name, ort, endkunde(id, name))), '
       + 'anlagenpruefung(id, protokoll_nr, beendet_am, revision, pruefer_id, anlage(id, etikett_id, kunden_bezeichnung, anlagentyp(anlagenart), objekt(id, name, ort, endkunde(id, name))))')
-    .limit(5000)))
+    .order('id').range(von, bis))), error: null }))
   const benutzer = useAbfrage(() => supabase.from('benutzer').select('id, name'))
   const namen = useMemo(() => new Map((benutzer.daten ?? []).map((b) => [b.id, b.name])), [benutzer.daten])
 
-  const zeilen = useMemo(() => ((liste.daten ?? []) as unknown as Zeile[]).map((p) => {
+  const zeilen = useMemo(() => (liste.daten ?? []).map((p) => {
     const ap = p.anlagenpruefung
     const objekt = ap?.anlage?.objekt ?? p.session?.objekt ?? null
     const anlage = p.session ? t('Sammelprotokoll')

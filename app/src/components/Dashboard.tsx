@@ -13,6 +13,7 @@ import { sachkundeStatus } from '../lib/sachkunde'
 import { gebietsschema, t } from '../lib/sprache'
 import { supabase } from '../lib/supabase'
 import { TUERANLAGE_TYP } from '../lib/tueranlage'
+import { seitenweise } from '../lib/seitenweise'
 import { useAbfrage } from '../lib/useAbfrage'
 import { entschluesselt } from '../lib/entschluesselt'
 import { useAustausch, type AustauschMelder } from '../lib/useAustausch'
@@ -43,12 +44,13 @@ type FaelligeAnlage = {
 }
 
 /** Aktive Anlagen aktiver Objekte mit nächster Prüfung bis `bis` (und ab `ab`), früheste zuerst. */
-function faelligeAnlagen(bis: string, ab?: string) {
-  const q = supabase.from('anlage')
+async function faelligeAnlagen(bis: string, ab?: string) {
+  const abfrage = () => supabase.from('anlage')
     .select('id, etikett_id, kunden_bezeichnung, naechste_pruefung_am, anlagentyp(anlagenart), objekt!inner(id, name, aktiv, endkunde!inner(id, name, aktiv))')
     .eq('status', 'aktiv').eq('objekt.aktiv', true).eq('objekt.endkunde.aktiv', true)
     .lte('naechste_pruefung_am', bis)
-  return entschluesselt('anlage', (ab ? q.gte('naechste_pruefung_am', ab) : q).order('naechste_pruefung_am').limit(2000))
+  return { data: await seitenweise<FaelligeAnlage>((von, biszu) => entschluesselt('anlage', (ab ? abfrage().gte('naechste_pruefung_am', ab) : abfrage())
+    .order('naechste_pruefung_am').order('id').range(von, biszu))), error: null }
 }
 
 const AMPEL_TEXT: Record<keyof Ampel, string> = { gruen: t('ohne Mängel'), gelb: t('mit Mängeln'), rot: t('nicht betriebssicher') }
@@ -116,7 +118,7 @@ export function Dashboard() {
   const kennzahlen = useAbfrage(() => supabase.rpc('startseite_kennzahlen', { p_heute: heute }), [heute])
   const faellig = useAbfrage(() => faelligeAnlagen(ende), [ende])
   const austausch = useAustausch()
-  const anlagen = (faellig.daten ?? []) as unknown as FaelligeAnlage[]
+  const anlagen = faellig.daten ?? []
   const k = kennzahlen.daten as unknown as Kennzahlen | null
 
   return (
@@ -230,14 +232,15 @@ function useNachladen(von: string, bis: string, geladenBis: string, heute: strin
     ? faelligeAnlagen(bis, von > geladenBis ? von : plusTage(geladenBis, 1))
     : { data: [], error: null }, [anlagenNoetig, von, bis, geladenBis])
   const melder = useAbfrage(async () => melderNoetig
-    ? supabase.from('anlage_element')
+    ? { data: await seitenweise<{ austausch: string | null }>((ab, biszu) => supabase.from('anlage_element')
       .select('austausch:eigenschaften->>austausch, anlage!inner(status, objekt!inner(aktiv, endkunde!inner(aktiv)))')
       .eq('aktiv', true).eq('anlage.status', 'aktiv').eq('anlage.objekt.aktiv', true).eq('anlage.objekt.endkunde.aktiv', true)
-      .gte('eigenschaften->>austausch', von > grenze ? von : plusTage(grenze, 1)).lte('eigenschaften->>austausch', bis).limit(5000)
+      .gte('eigenschaften->>austausch', von > grenze ? von : plusTage(grenze, 1)).lte('eigenschaften->>austausch', bis)
+      .order('id').range(ab, biszu)), error: null }
     : { data: [], error: null }, [melderNoetig, von, bis, grenze])
   return {
-    anlagen: useMemo(() => (anlagen.daten ?? []) as unknown as FaelligeAnlage[], [anlagen.daten]),
-    austausch: useMemo(() => ((melder.daten ?? []) as { austausch: string | null }[]).flatMap((x) => x.austausch ? [x.austausch.slice(0, 10)] : []), [melder.daten]),
+    anlagen: useMemo(() => anlagen.daten ?? [], [anlagen.daten]),
+    austausch: useMemo(() => (melder.daten ?? []).flatMap((x) => x.austausch ? [x.austausch.slice(0, 10)] : []), [melder.daten]),
     laedt: (anlagenNoetig && anlagen.laedt) || (melderNoetig && melder.laedt),
     fehler: anlagen.fehler || melder.fehler,
   }

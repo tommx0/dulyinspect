@@ -12,6 +12,7 @@ import { TUERANLAGE_TYP } from '../lib/tueranlage'
 import { tb } from '../lib/begriffe'
 import { t } from '../lib/sprache'
 import { AUSTAUSCH_VORLAUF_MONATE, austauschMonat, austauschText } from '../lib/austausch'
+import { seitenweise } from '../lib/seitenweise'
 import { useAbfrage } from '../lib/useAbfrage'
 import { useAnsicht } from '../lib/ansicht'
 import { useAustausch } from '../lib/useAustausch'
@@ -64,11 +65,11 @@ export default function Faelligkeiten() {
   const [heute] = useState(() => new Date().toISOString().slice(0, 10))
   const grenze = useMemo(() => new Date(new Date(heute).getTime() + tage * 864e5).toISOString().slice(0, 10), [heute, tage])
 
-  const liste = useAbfrage(() => entschluesselt('anlage', supabase.from('anlage')
+  const liste = useAbfrage(async () => ({ data: await seitenweise<AnlageRoh>((von, bis) => entschluesselt('anlage', supabase.from('anlage')
     .select('id, etikett_id, kunden_bezeichnung, gebaeude, etage, anlagentyp(name, anlagenart, pruefart(id, name, reihenfolge, aktiv, schliesst_ein_id, einschluss_checkliste)), anlage_faelligkeit(pruefart_id, letzte_pruefung_am, naechste_pruefung_am), objekt!inner(id, name, ort, aktiv, endkunde!inner(id, name, aktiv))')
     .eq('status', 'aktiv').neq('anlagentyp_id', TUERANLAGE_TYP).eq('objekt.aktiv', true).eq('objekt.endkunde.aktiv', true)
-    .limit(5000)))
-  const zeilen = useMemo(() => zeilenJePruefart((liste.daten ?? []) as unknown as AnlageRoh[], heute), [liste.daten, heute])
+    .order('id').range(von, bis))), error: null }))
+  const zeilen = useMemo(() => zeilenJePruefart(liste.daten ?? [], heute), [liste.daten, heute])
 
   const objekte = useMemo(() => {
     const m = new Map<string, { objekt: NonNullable<AnlageZeile['objekt']>; anlagen: (AnlageZeile & { f: Faelligkeit })[] }>()

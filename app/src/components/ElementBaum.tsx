@@ -15,7 +15,7 @@ import { nummernText, schreibweiseAngleichen } from '../lib/elemente'
 import { demoKnopf } from '../lib/demo'
 import { t } from '../lib/sprache'
 import { fehlertext, supabase, type Zeile } from '../lib/supabase'
-import { elementFamilie, elementSymbol, OHNE_SYMBOL } from './elementSymbole'
+import { elementFarbe, elementSymbol, OHNE_SYMBOL, type ElementFarbe } from './elementSymbole'
 import { ArtSymbol } from './Symbole'
 import { datum } from './ui'
 
@@ -25,22 +25,6 @@ type Auswahl = { art: 'element'; id: string } | { art: 'gruppe'; name: string | 
 type Aenderung = { nummer?: string; ort?: string | null; elementart?: string | null }
 type Aktion = { text: string; rueckgaengig?: () => Promise<unknown> }
 
-// Farben je Art des Elements (Reihenfolge der Arten der Anlagenart): Ring, Fläche beim Auswählen, Punkt in der Legende
-// Reihenfolge = Farbfamilien in elementSymbole.ts (Rauch, Wärme, Gas, Multi, Hand, Alarmierung, Steuerung, Löschanlage, Bewegung, Öffnung, Durchbruch)
-const FARBEN = [
-  { ring: 'border-red-500 text-red-800', voll: 'bg-red-500', hell: 'bg-red-50' },
-  { ring: 'border-orange-500 text-orange-800', voll: 'bg-orange-500', hell: 'bg-orange-50' },
-  { ring: 'border-amber-500 text-amber-800', voll: 'bg-amber-500', hell: 'bg-amber-50' },
-  { ring: 'border-violet-500 text-violet-800', voll: 'bg-violet-500', hell: 'bg-violet-50' },
-  { ring: 'border-sky-500 text-sky-800', voll: 'bg-sky-500', hell: 'bg-sky-50' },
-  { ring: 'border-pink-500 text-pink-800', voll: 'bg-pink-500', hell: 'bg-pink-50' },
-  { ring: 'border-slate-500 text-slate-800', voll: 'bg-slate-500', hell: 'bg-slate-100' },
-  { ring: 'border-emerald-500 text-emerald-800', voll: 'bg-emerald-500', hell: 'bg-emerald-50' },
-  { ring: 'border-indigo-500 text-indigo-800', voll: 'bg-indigo-500', hell: 'bg-indigo-50' },
-  { ring: 'border-teal-500 text-teal-800', voll: 'bg-teal-500', hell: 'bg-teal-50' },
-  { ring: 'border-amber-800 text-amber-900', voll: 'bg-amber-800', hell: 'bg-amber-50' },
-]
-const OHNE_ART = { ring: 'border-slate-400 text-slate-700', voll: 'bg-slate-400', hell: 'bg-slate-50' }
 const ANZAHLEN = [1, 2, 5, 10]
 const OHNE = '\u0000ohne'
 const astSchluessel = (name: string | null) => name ?? OHNE
@@ -102,11 +86,7 @@ export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppe
   const aeste = useMemo(() => baumAeste(gruppen.map((g) => g.name), elemente, stillgelegte), [gruppen, elemente, stillgelegte])
   const aktive = useMemo(() => elemente.filter((e) => e.aktiv), [elemente])
   const artIndex = useMemo(() => new Map(def.arten.map((a, i) => [a.schluessel, i])), [def.arten])
-  const farbe = (schluessel: string | null) => {
-    const familie = elementFamilie(schluessel)
-    if (familie !== null) return FARBEN[familie]
-    return schluessel != null && artIndex.has(schluessel) ? FARBEN[artIndex.get(schluessel)! % FARBEN.length] : OHNE_ART
-  }
+  const farbe = (schluessel: string | null) => elementFarbe(schluessel, artIndex.get(schluessel ?? '') ?? null)
   const artName = (schluessel: string | null) => t(def.arten.find((a) => a.schluessel === schluessel)?.name ?? '–')
   const astText = (name: string | null) => (name === null ? t('ohne {gruppe}', { gruppe: gruppeName }) : `${gruppeName} ${name}`)
   const elementText = (e: Pick<Element, 'nummer' | 'gruppe'>) => `${einzahl} ${e.nummer}${e.gruppe ? ` · ${gruppeName} ${e.gruppe}` : ''}`
@@ -459,7 +439,7 @@ export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppe
 interface BaumKontext {
   auswahl: Auswahl
   setAuswahl: (a: Auswahl) => void
-  farbe: (art: string | null) => (typeof FARBEN)[number]
+  farbe: (art: string | null) => ElementFarbe
   artName: (art: string | null) => string
   mangelJe: Map<string, { stufe: number; status: string; beschreibung: string }>
   eingeklappt: Set<string>

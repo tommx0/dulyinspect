@@ -1,7 +1,9 @@
 // Daten vom Server holen: Objekt-Paket für den Offline-Betrieb und Live-Stand der Prüfungen eines Objekts.
 // Vor jedem Abgleich prüft instanzPruefen(), dass der Server zum Schlüssel des Geräts gehört (docs/KONZEPT-VERSCHLUESSELUNG.md,
 // Bedingung 3) – sonst wird nichts in den Gerätespeicher übernommen.
-import { supabase } from '../lib/supabase'
+import { supabase, type Zeile } from '../lib/supabase'
+import { alleZu } from '../lib/alleZu'
+import { seitenweise } from '../lib/seitenweise'
 import { instanzPruefen } from '../lib/verschluesselung/schluessel'
 import { entschluesseln } from '../lib/verschluesselung'
 import { istTueranlage, tueranlageName } from '../lib/tueranlage'
@@ -23,26 +25,29 @@ function pruefe<R extends { data: unknown; error: unknown }>(r: R): NonNullable<
   return r.data as NonNullable<R['data']>
 }
 
-/** Alles laden, was für die Prüfung eines Objekts offline gebraucht wird. */
+/**
+ * Alles laden, was für die Prüfung eines Objekts offline gebraucht wird. Anlagen und was an ihnen hängt seitenweise: der Server
+ * liefert höchstens 1000 Zeilen auf einmal, und was in der Antwort fehlt, gilt hier als gelöscht.
+ */
 export async function objektHerunterladen(objektId: string) {
   await instanzPruefen()
   await kundendatenLoeschungPruefen()
   const objekt = pruefe(await supabase.from('objekt').select('*').eq('id', objektId).single())
   const [kunde, anlagen, typen, pruefarten, versionen, benutzer, etiketten] = await Promise.all([
     supabase.from('endkunde').select('*').eq('id', objekt.endkunde_id).single().then(pruefe),
-    supabase.from('anlage').select('*').eq('objekt_id', objektId).then(pruefe),
+    seitenweise<Zeile<'anlage'>>((von, bis) => supabase.from('anlage').select('*').eq('objekt_id', objektId).order('id').range(von, bis)),
     supabase.from('anlagentyp').select('*').then(pruefe),
     supabase.from('pruefart').select('*').then(pruefe),
     supabase.from('checkliste_version').select('*').eq('status', 'freigegeben').then(pruefe),
     supabase.from('benutzer').select('id, name, email, sachkunde_hinweis').then(pruefe),
-    supabase.from('etikett').select('id').is('anlage_id', null).limit(2000).then(pruefe),
+    seitenweise<{ id: string }>((von, bis) => supabase.from('etikett').select('id').is('anlage_id', null).order('id').range(von, bis)),
   ])
   const anlageIds = anlagen.map((t) => t.id)
-  const [maengel, elemente, gruppen] = anlageIds.length ? await Promise.all([
-    supabase.from('mangel').select('*').in('anlage_id', anlageIds).in('status', ['offen', 'behoben']).then(pruefe),
-    supabase.from('anlage_element').select('*').in('anlage_id', anlageIds).limit(20000).then(pruefe),
-    supabase.from('anlage_gruppe').select('*').in('anlage_id', anlageIds).limit(20000).then(pruefe),
-  ]) : [[], [], []]
+  const [maengel, elemente, gruppen] = await Promise.all([
+    alleZu<Zeile<'mangel'>>(anlageIds, (ids, von, bis) => supabase.from('mangel').select('*').in('anlage_id', ids).in('status', ['offen', 'behoben']).order('id').range(von, bis)),
+    alleZu<Zeile<'anlage_element'>>(anlageIds, (ids, von, bis) => supabase.from('anlage_element').select('*').in('anlage_id', ids).order('id').range(von, bis)),
+    alleZu<Zeile<'anlage_gruppe'>>(anlageIds, (ids, von, bis) => supabase.from('anlage_gruppe').select('*').in('anlage_id', ids).order('id').range(von, bis)),
+  ])
 
   await db.transaction('rw', [db.objekte, db.kunden, db.anlagen, db.anlagentypen, db.pruefarten, db.versionen, db.benutzer, db.freieEtiketten, db.maengel, db.elemente, db.gruppen, db.outbox], async () => {
     // Lokal geänderte, noch nicht übertragene Türen nicht überschreiben
@@ -90,19 +95,20 @@ async function fremdeDatenEntfernen(pruefungId: string) {
 /**
  * Prüfdaten einer gemeinsam bearbeiteten Prüfung (Antworten, Elementergebnisse, Mängel, Fotos) vom Server angleichen.
  * Noch nicht übertragene eigene Änderungen und Zeilen, die lokal neuer sind als der Serverstand, bleiben unangetastet.
+ * Immer vollständig laden (seitenweise): lokale Zeilen, die in der Antwort fehlen, werden entfernt.
  */
 export async function gemeinsamAbgleichen(pruefungId: string) {
   await instanzPruefen()
   const vor = Date.now()
   const [p, antworten, ergebnisse, maengel] = await Promise.all([
     supabase.from('anlagenpruefung').select('*').eq('id', pruefungId).maybeSingle().then((r) => { if (r.error) throw r.error; return r.data }),
-    supabase.from('antwort').select('*').eq('anlagenpruefung_id', pruefungId).then(pruefe),
-    supabase.from('element_ergebnis').select('*').eq('anlagenpruefung_id', pruefungId).then(pruefe),
-    supabase.from('mangel').select('*').eq('entdeckt_in', pruefungId).then(pruefe),
+    seitenweise<Zeile<'antwort'>>((von, bis) => supabase.from('antwort').select('*').eq('anlagenpruefung_id', pruefungId).order('id').range(von, bis)),
+    seitenweise<Zeile<'element_ergebnis'>>((von, bis) => supabase.from('element_ergebnis').select('*').eq('anlagenpruefung_id', pruefungId).order('id').range(von, bis)),
+    seitenweise<Zeile<'mangel'>>((von, bis) => supabase.from('mangel').select('*').eq('entdeckt_in', pruefungId).order('id').range(von, bis)),
   ])
   if (!p) return
   const bezuege = [...antworten.map((a) => a.id), ...maengel.map((m) => m.id)]
-  const fotos = bezuege.length ? await supabase.from('foto').select('*').in('bezug_id', bezuege).then(pruefe) : []
+  const fotos = await alleZu<Zeile<'foto'>>(bezuege, (ids, von, bis) => supabase.from('foto').select('*').in('bezug_id', ids).order('id').range(von, bis))
   // Die Checkliste der Prüfung muss auf dem Gerät sein (sie kann inzwischen archiviert sein)
   // (auch die eingeschlossene Checkliste einer Wartung mit Inspektion)
   for (const vid of [p.checkliste_version_id, p.einschluss_version_id]) {
@@ -238,15 +244,16 @@ export async function objektAbgleichen(objektId: string) {
   await instanzPruefen()
   const ich = await meineId()
   const ausstehendVorher = new Set((await db.outbox.filter((e) => e.tabelle === 'anlagenpruefung').toArray()).map((e) => e.id))
-  const roh = await supabase.from('anlagenpruefung').select('*, anlage!inner(objekt_id)')
+  const heute = heuteBeginn()
+  const roh = await seitenweise<Zeile<'anlagenpruefung'> & { anlage: unknown }>((von, bis) => supabase.from('anlagenpruefung').select('*, anlage!inner(objekt_id)')
     .is('session_id', null).eq('anlage.objekt_id', objektId)
-    .or(`abgeschlossen_am.is.null,abgeschlossen_am.gte."${heuteBeginn()}",and(status.eq.duplikat,duplikat_geklaert.eq.false)`)
-    .then(pruefe)
+    .or(`abgeschlossen_am.is.null,abgeschlossen_am.gte."${heute}",and(status.eq.duplikat,duplikat_geklaert.eq.false)`)
+    .order('id').range(von, bis))
   // altmaengel kommt als JSON – Inhalt schreibt nur die App selbst (Mangel-ID → besteht/behoben)
   const pruefungen = roh.map(({ anlage: _anlage, ...p }) => p) as unknown as Pruefung[]
   const ids = pruefungen.map((p) => p.id)
   const [mitpruefer, freigaben] = await Promise.all([
-    ids.length ? supabase.from('anlagenpruefung_mitpruefer').select('*').in('anlagenpruefung_id', ids).then(pruefe) : Promise.resolve([] as Mitpruefer[]),
+    alleZu<Mitpruefer>(ids, (block, von, bis) => supabase.from('anlagenpruefung_mitpruefer').select('*').in('anlagenpruefung_id', block).order('anlagenpruefung_id').order('benutzer_id').range(von, bis)),
     supabase.from('anlagenpruefung_freigabe').select('id, freigegeben_von').is('session_id', null).eq('pruefer_id', ich).then(pruefe),
   ])
   await freigegebeneVerwerfen(`freigabe:objekt:${objektId}`, freigaben)

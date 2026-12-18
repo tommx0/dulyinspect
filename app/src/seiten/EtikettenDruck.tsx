@@ -8,6 +8,7 @@ import { loggen } from '../lib/log'
 import { melderCodesErzeugen, melderQrInhalt } from '../lib/melderCode'
 import { fehlertext, supabase } from '../lib/supabase'
 import { entschluesselt } from '../lib/entschluesselt'
+import { seitenweise } from '../lib/seitenweise'
 import { useAbfrage } from '../lib/useAbfrage'
 import { tb } from '../lib/begriffe'
 import { t, tIn, type Sprache } from '../lib/sprache'
@@ -23,6 +24,7 @@ function standardAdresse(): string {
   return origin + pathname.replace(/index\.html$/, '')
 }
 
+type EtikettZeile = { id: string; anlage: { kunden_bezeichnung: string | null; objekt: { id: string; name: string; endkunde: { id: string; name: string } | null } | null } | null }
 type Einstellung = { formatId: string; eigen: Bogenformat; versatzX: number; versatzY: number; zeile2: boolean }
 const EIGEN: Bogenformat = { id: 'eigen', name: 'Eigenes Format', breite: 63.5, hoehe: 33.9, spalten: 3, zeilen: 8, abstandX: 2.5, abstandY: 0 }
 
@@ -63,14 +65,14 @@ export default function EtikettenDruck() {
   const jeBogen = format.spalten * format.zeilen
 
   const firma = useAbfrage(() => supabase.from('firma').select('name, telefon, mandantencode, protokoll_sprache').single())
-  const liste = useAbfrage(() => {
+  const liste = useAbfrage(async () => ({ data: await seitenweise<EtikettZeile>((von, bis) => {
     let q = supabase.from('etikett')
       .select('id, anlage:anlage!etikett_anlage_fk(kunden_bezeichnung, objekt(id, name, endkunde(id, name)))')
-      .order('erstellt_am').order('id').limit(2000)
+      .order('erstellt_am').order('id').range(von, bis)
     if (filter === 'zugeordnet') q = q.not('anlage_id', 'is', null)
     if (filter === 'frei') q = q.is('anlage_id', null)
     return entschluesselt('etikett', q)
-  }, [filter])
+  }), error: null }), [filter])
 
   const etiketten = useMemo(() => (liste.daten ?? []).filter((x) =>
     `${x.id} ${x.anlage?.kunden_bezeichnung ?? ''} ${x.anlage?.objekt?.name ?? ''} ${x.anlage?.objekt?.endkunde?.name ?? ''}`.toLowerCase().includes(suche.toLowerCase())), [liste.daten, suche])

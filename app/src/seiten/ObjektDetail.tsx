@@ -20,9 +20,10 @@ import { type AustauschZaehler } from '../lib/austausch'
 import { aktiveArten, tb } from '../lib/begriffe'
 import { t, tMeldung } from '../lib/sprache'
 import { anlageVergleich } from '../lib/sortierung'
-import { ausAbgeschlossenerPruefung, offeneMaengelJe, type MaengelStand } from '../lib/maengel'
+import { ausAbgeschlossenerPruefung, offeneMaengelJe, type FundPruefung, type MaengelStand } from '../lib/maengel'
 import { MaengelBadge } from './pruefen/MaengelBadge'
 import { entschluesselt } from '../lib/entschluesselt'
+import { seitenweise } from '../lib/seitenweise'
 import { useAbfrage } from '../lib/useAbfrage'
 import { verschluesseln } from '../lib/verschluesselung'
 import { useAustausch } from '../lib/useAustausch'
@@ -31,6 +32,7 @@ import { OBJEKT_FELDER } from './KundeDetail'
 type Faelligkeit = Pick<Zeile<'anlage_faelligkeit'>, 'pruefart_id' | 'intervall_monate' | 'letzte_pruefung_am' | 'naechste_pruefung_am'>
 type Anlage = Zeile<'anlage'> & { anlagentyp: { name: string; anlagenart: string } | null; anlage_faelligkeit: Faelligkeit[]
   anlage_element: { count: number }[] }
+type MangelZeile = Pick<Zeile<'mangel'>, 'id' | 'anlage_id' | 'stufe' | 'beschreibung' | 'status' | 'erstellt_am' | 'entdeckt_in' | 'nachgeprueft_in'> & { fund: FundPruefung | null }
 type TypMitPruefarten = { id: string; name: string; anlagenart: string; aktiv: boolean
   pruefart: { id: string; name: string; intervall_monate: number; reihenfolge: number; aktiv: boolean }[] }
 
@@ -56,9 +58,9 @@ export default function ObjektDetail() {
     () => entschluesselt('anlage', supabase.from('anlage').select('*, anlagentyp(name, anlagenart), anlage_faelligkeit(pruefart_id, intervall_monate, letzte_pruefung_am, naechste_pruefung_am), anlage_element(count)').eq('objekt_id', id)
       .neq('anlagentyp_id', TUERANLAGE_TYP).order('gebaeude').order('etage').order('kunden_bezeichnung')), [id])
   // Offene Mängel der Anlagen (mit der Prüfung, die sie festgestellt hat: nachzuprüfen erst nach deren Abschluss)
-  const maengel = useAbfrage(() => entschluesselt('mangel', supabase.from('mangel')
+  const maengel = useAbfrage(async () => ({ data: await seitenweise<MangelZeile>((von, bis) => entschluesselt('mangel', supabase.from('mangel')
     .select('id, anlage_id, stufe, beschreibung, status, erstellt_am, entdeckt_in, nachgeprueft_in, fund:entdeckt_in(status, haupt:teil_von_id(status)), anlage!inner(objekt_id)')
-    .eq('anlage.objekt_id', id).in('status', ['offen', 'behoben']).order('stufe', { ascending: false }).limit(5000)), [id])
+    .eq('anlage.objekt_id', id).in('status', ['offen', 'behoben']).order('stufe', { ascending: false }).order('id').range(von, bis))), error: null }), [id])
   const maengelJe = useMemo(() => offeneMaengelJe(maengel.daten ?? []), [maengel.daten])
   const typen = useAbfrage(() => supabase.from('anlagentyp').select('id, name, anlagenart, aktiv, pruefart(id, name, intervall_monate, reihenfolge, aktiv)').order('name'))
 

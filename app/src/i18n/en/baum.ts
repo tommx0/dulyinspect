@@ -1,6 +1,15 @@
 // Englisch: Baumdiagramm der Elemente (src/components/ElementBaum.tsx, Glossar docs/GLOSSAR-ENGLISCH.md)
 export const BAUM: Record<string, string> = {
   'Baum': 'Tree',
+  // Export als PDF und PNG (src/components/BaumExport.tsx)
+  'Export PDF': 'Export PDF',
+  'Export PNG': 'Export PNG',
+  'Export nicht möglich: {grund}': 'Export failed: {grund}',
+  'Das Bild ließ sich nicht erzeugen.': 'The image could not be created.',
+  'Fortsetzung': 'continued',
+  'ohne Art': 'without type',
+  'offener Mangel': 'open defect',
+  'offener Mangel, gefährlich': 'open defect, dangerous',
   'Alle Felder …': 'All fields …',
   'Anzahl je Klick': 'Number per click',
   'Art neuer {elemente}': 'Type of new {elemente}',

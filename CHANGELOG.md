@@ -7,6 +7,18 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.96.0 – 2026-12-18
+
+Detector tree export, and complete data for very large systems. No database migration.
+
+- **Export the detector tree as PDF or PNG**: the buttons above the tree download the whole diagram
+  with customer, site, system, date and legend, also offline. The PDF is a vector drawing on A4
+  landscape pages; very large systems give several PNG images in a ZIP file.
+- **Systems with more than 1000 detectors are complete**: the server returns at most 1000 rows per
+  query, so inspections, the offline copy, reports and overviews silently left out the rest. In
+  inspections shared by several inspectors, the sync could also remove results from the device.
+- Known limit: the defect list still shows at most 1000 entries.
+
 ## 2.95.1 – 2026-12-17
 
 Uploads work again after file permissions got lost. No database migration.

@@ -7,7 +7,8 @@
 // gehen weiter als Text mit, damit sie auch in den Anlagenfeldern zählen.
 // Nach dem Ansprechpartner einer Anlage lässt sich nicht mehr suchen (er ist verschlüsselt).
 import { entschluesselt } from './entschluesselt'
-import { supabase } from './supabase'
+import { seitenweise } from './seitenweise'
+import { supabase, type Zeile } from './supabase'
 import { QUELLEN_ANLAGE_SUCHE, aktuellerZustand, beiSchluesselwechsel, entschluesseln } from './verschluesselung'
 
 interface Index {
@@ -31,15 +32,15 @@ async function stand(tabelle: 'objekt' | 'endkunde'): Promise<string> {
 
 async function indexBauen(stnd: string): Promise<Index> {
   const [objekte, kunden] = await Promise.all([
-    entschluesselt('objekt', supabase.from('objekt').select('id, endkunde_id, name, strasse, plz, ort').limit(20000)),
-    entschluesselt('endkunde', supabase.from('endkunde').select('id, name, strasse, plz, ort, ansprechpartner').limit(20000)),
+    seitenweise<Pick<Zeile<'objekt'>, 'id' | 'endkunde_id' | 'name' | 'strasse' | 'plz' | 'ort'>>((von, bis) =>
+      entschluesselt('objekt', supabase.from('objekt').select('id, endkunde_id, name, strasse, plz, ort').order('id').range(von, bis))),
+    seitenweise<Pick<Zeile<'endkunde'>, 'id' | 'name' | 'strasse' | 'plz' | 'ort' | 'ansprechpartner'>>((von, bis) =>
+      entschluesselt('endkunde', supabase.from('endkunde').select('id, name, strasse, plz, ort, ansprechpartner').order('id').range(von, bis))),
   ])
-  if (objekte.error) throw objekte.error
-  if (kunden.error) throw kunden.error
-  const kundeText = new Map((kunden.data ?? []).map((k) => [k.id, [k.name, k.strasse, k.plz, k.ort, k.ansprechpartner]]))
+  const kundeText = new Map(kunden.map((k) => [k.id, [k.name, k.strasse, k.plz, k.ort, k.ansprechpartner]]))
   return {
     stand: stnd,
-    objekte: (objekte.data ?? []).map((o) => ({
+    objekte: objekte.map((o) => ({
       id: o.id,
       text: [o.name, o.strasse, o.plz, o.ort, ...(kundeText.get(o.endkunde_id) ?? [])].filter(Boolean).join(' ').toLowerCase(),
     })),

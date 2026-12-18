@@ -4,6 +4,7 @@ import { useParams } from 'react-router'
 import { useAuth } from '../auth'
 import { bestaetigen } from '../components/Bestaetigung'
 import { DateiKnoepfe } from '../components/DateiKnoepfe'
+import { BaumExport } from '../components/BaumExport'
 import { ElementBaum } from '../components/ElementBaum'
 import { eigenschaftenAusWerten, eigenschaftenStart, ersteFreieKnopf, eigenschaftFelder, typAusWerten, typFelder, typStart, vorgabeAusWerten, vorgabeFelder } from '../components/elementFelder'
 import { Formular, type FeldDef } from '../components/Formular'
@@ -22,6 +23,7 @@ import { codeAnzeige, melderCodeLesen } from '../lib/melderCode'
 import { entschluesselt } from '../lib/entschluesselt'
 import { fehlertext, supabase, type Zeile } from '../lib/supabase'
 import { demoKnopf } from '../lib/demo'
+import { seitenweise } from '../lib/seitenweise'
 import { useAbfrage } from '../lib/useAbfrage'
 import { elementSpalten, elementZeilen, type ElementZeile } from '../import/elemente'
 import { tabelleLesen } from '../import/tabelle'
@@ -46,11 +48,13 @@ export default function AnlageElemente() {
   const setAnsicht = (a: 'baum' | 'liste') => { localStorage.setItem('ansicht:elemente', a); setAnsichtZustand(a) }
 
   const anlage = useAbfrage(() => entschluesselt('anlage', supabase.from('anlage')
-    .select('id, etikett_id, kunden_bezeichnung, objekt_id, anlagentyp_id, objekt(id, name), anlagentyp(name, anlagenart)').eq('id', id).single()), [id])
-  const elemente = useAbfrage(() => supabase.from('anlage_element').select('*').eq('anlage_id', id).limit(20000), [id])
+    .select('id, etikett_id, kunden_bezeichnung, objekt_id, anlagentyp_id, objekt(id, name, endkunde(id, name)), anlagentyp(name, anlagenart)').eq('id', id).single()), [id])
+  // Seitenweise: der Server liefert höchstens 1000 Zeilen auf einmal, Liste und Baum (auch im Export) sollen vollständig sein
+  const elemente = useAbfrage(async () => ({ data: await seitenweise<Element>((von, bis) => supabase.from('anlage_element').select('*').eq('anlage_id', id).order('id').range(von, bis)), error: null }), [id])
   // Offene Mängel je Element: bei der nächsten Prüfung nachzuprüfen
-  const maengel = useAbfrage(() => entschluesselt('mangel', supabase.from('mangel').select('element_id, stufe, beschreibung, status, erstellt_am')
-    .eq('anlage_id', id).not('element_id', 'is', null).in('status', ['offen', 'behoben']).limit(20000)), [id])
+  const maengel = useAbfrage(async () => ({ data: await seitenweise<Pick<Zeile<'mangel'>, 'element_id' | 'stufe' | 'beschreibung' | 'status' | 'erstellt_am'>>((von, bis) =>
+    entschluesselt('mangel', supabase.from('mangel').select('element_id, stufe, beschreibung, status, erstellt_am')
+      .eq('anlage_id', id).not('element_id', 'is', null).in('status', ['offen', 'behoben']).order('id').range(von, bis))), error: null }), [id])
   const mangelJe = useMemo(() => new Map((maengel.daten ?? []).map((m) => [m.element_id!, m])), [maengel.daten])
   const def = artDefinition(anlage.daten?.anlagentyp?.anlagenart).elemente
   // Prüfarten des Typs: für „Prüfstand übernehmen“
@@ -62,12 +66,13 @@ export default function AnlageElemente() {
   // Typen / Hersteller, die in der Anlage schon vorkommen: Auswahl beim Erfassen (bei Rauchwarnmeldern ist die Anlage das Objekt)
   const typen = useMemo(() => typenVorhanden((elemente.daten ?? []) as Element[]), [elemente.daten])
   // Gruppen (Wohnungen / Bereiche …): vorab angelegte und von Elementen verwendete, Auswahl beim Erfassen
-  const gruppen = useAbfrage(() => supabase.from('anlage_gruppe').select('*').eq('anlage_id', id).limit(20000), [id])
+  const gruppen = useAbfrage(async () => ({ data: await seitenweise<Zeile<'anlage_gruppe'>>((von, bis) => supabase.from('anlage_gruppe').select('*').eq('anlage_id', id).order('id').range(von, bis)), error: null }), [id])
   const gruppenNamen = useMemo(() => gruppenListe((gruppen.daten ?? []).map((g) => g.name), (elemente.daten ?? []) as Element[]),
     [gruppen.daten, elemente.daten])
   // Bestand: Gebäude und Etage der Wohnungen / Bereiche aus den Anlagen des Objekts wählen
   const objektId = anlage.daten?.objekt_id
-  const objektLage = useAbfrage(() => supabase.from('anlage').select('gebaeude, etage').in('objekt_id', objektId ? [objektId] : []).limit(5000), [objektId])
+  const objektLage = useAbfrage(async () => ({ data: await seitenweise<Pick<Zeile<'anlage'>, 'gebaeude' | 'etage'>>((von, bis) =>
+    supabase.from('anlage').select('gebaeude, etage').in('objekt_id', objektId ? [objektId] : []).order('id').range(von, bis)), error: null }), [objektId])
   const gruppeAuswahl = useGruppeAuswahl(t(artDefinition(anlage.daten?.anlagentyp?.anlagenart).elemente?.gruppe ?? 'Gruppe'), gruppenNamen, async (name) => {
     const { error } = await supabase.from('anlage_gruppe').insert({ anlage_id: id, name })
     if (error && error.code !== '23505') return fehlertext(error)
@@ -90,6 +95,7 @@ export default function AnlageElemente() {
   const mehrzahl = t(def.mehrzahl)
   const gruppeName = t(def.gruppe)
   const titel = `${mehrzahl}: ${[a.etikett_id, a.kunden_bezeichnung].filter(Boolean).join(' · ') || a.anlagentyp?.name}`
+  const baumTitel = [a.etikett_id, a.kunden_bezeichnung].filter(Boolean).join(' · ') || a.anlagentyp?.name || t('Anlage')
   const aktive = ((elemente.daten ?? []) as Element[]).filter((e) => e.aktiv)
   const ortText = def.ort ?? 'Ort'
   const ortName = t(ortText)
@@ -259,14 +265,19 @@ export default function AnlageElemente() {
           ))}
         </div>
         {ansicht === 'baum' && (
-          <label className="flex items-center gap-2 font-normal">
-            <input type="checkbox" checked={stillgelegte} onChange={(e) => setStillgelegte(e.target.checked)} /> {t('stillgelegte zeigen')}
-          </label>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <label className="flex items-center gap-2 font-normal">
+              <input type="checkbox" checked={stillgelegte} onChange={(e) => setStillgelegte(e.target.checked)} /> {t('stillgelegte zeigen')}
+            </label>
+            <BaumExport def={def} anlagenart={a.anlagentyp?.anlagenart} titel={baumTitel} typ={a.anlagentyp?.name} kurz={a.etikett_id ?? a.kunden_bezeichnung}
+              kunde={a.objekt?.endkunde?.name} objekt={a.objekt?.name} elemente={(elemente.daten ?? []) as Element[]} gruppen={(gruppen.daten ?? []).map((g) => g.name)}
+              mangelJe={mangelJe} stillgelegte={stillgelegte} disabled={!elemente.daten || !gruppen.daten || !maengel.daten || (liste.length === 0 && gruppen.daten.length === 0)} />
+          </div>
         )}
       </div>
 
       {ansicht === 'baum' && (elemente.laedt && !elemente.daten ? <Laden /> : (
-        <ElementBaum def={def} anlageId={id} anlagenart={a.anlagentyp?.anlagenart} titel={[a.etikett_id, a.kunden_bezeichnung].filter(Boolean).join(' · ') || a.anlagentyp?.name || t('Anlage')}
+        <ElementBaum def={def} anlageId={id} anlagenart={a.anlagentyp?.anlagenart} titel={baumTitel}
           elemente={(elemente.daten ?? []) as Element[]} gruppen={gruppen.daten ?? []} mangelJe={mangelJe} stillgelegte={stillgelegte} istAdmin={istAdmin}
           onBearbeiten={(e) => setDialog(e)} onGeaendert={() => { setMeldung(''); neuLaden() }} />
       ))}

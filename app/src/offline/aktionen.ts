@@ -6,7 +6,9 @@ import { mangelText, type Punkt } from '../lib/checkliste'
 import type { Messwerte } from '../lib/messwerte'
 import type { Ampel, AntwortWert } from '../lib/pruefung'
 import { demoSperreAktiv } from '../lib/demo'
-import { supabase } from '../lib/supabase'
+import { alleZu } from '../lib/alleZu'
+import { seitenweise } from '../lib/seitenweise'
+import { supabase, type Zeile } from '../lib/supabase'
 import { dateiVerschluesseln, speicherPfad, verschluesseln } from '../lib/verschluesselung'
 import { gemeinsamAbgleichen, meineId, objektAbgleichen, objektHerunterladen } from './abgleich'
 import { db, type Element, type ElementErgebnis, type FotoZeile, type Mangel, type Pruefung, type Anlage, type Pruefart, type Version } from './db'
@@ -142,10 +144,10 @@ async function eigenePruefungLaden(id: string) {
   const ich = await meineId()
   const [p, antworten, maengel, ergebnisse, mitpruefer] = await Promise.all([
     supabase.from('anlagenpruefung').select('*').eq('id', id).single(),
-    supabase.from('antwort').select('*').eq('anlagenpruefung_id', id),
+    seitenweise<Zeile<'antwort'>>((von, bis) => supabase.from('antwort').select('*').eq('anlagenpruefung_id', id).order('id').range(von, bis)),
     // eigene neue Mängel und frühere Mängel, die in dieser Prüfung als behoben bestätigt wurden
-    supabase.from('mangel').select('*').or(`entdeckt_in.eq.${id},nachgeprueft_in.eq.${id}`),
-    supabase.from('element_ergebnis').select('*').eq('anlagenpruefung_id', id),
+    seitenweise<Zeile<'mangel'>>((von, bis) => supabase.from('mangel').select('*').or(`entdeckt_in.eq.${id},nachgeprueft_in.eq.${id}`).order('id').range(von, bis)),
+    seitenweise<Zeile<'element_ergebnis'>>((von, bis) => supabase.from('element_ergebnis').select('*').eq('anlagenpruefung_id', id).order('id').range(von, bis)),
     supabase.from('anlagenpruefung_mitpruefer').select('*').eq('anlagenpruefung_id', id),
   ])
   if (p.error) throw p.error
@@ -159,16 +161,12 @@ async function eigenePruefungLaden(id: string) {
   }
   await db.mitpruefer.where('anlagenpruefung_id').equals(id).delete()
   await db.mitpruefer.bulkPut(mitpruefer.data ?? [])
-  await db.antworten.bulkPut(antworten.data ?? [])
-  await db.maengel.bulkPut(maengel.data ?? [])
-  await db.elementErgebnisse.bulkPut(ergebnisse.data ?? [])
+  await db.antworten.bulkPut(antworten)
+  await db.maengel.bulkPut(maengel)
+  await db.elementErgebnisse.bulkPut(ergebnisse)
   // Foto-Einträge (Bilder selbst lädt die Vorschau bei Bedarf vom Server) – nötig u. a. für „Foto erforderlich“
-  const bezuege = [...(antworten.data ?? []).map((x) => x.id), ...(maengel.data ?? []).map((x) => x.id)]
-  if (bezuege.length) {
-    const fotos = await supabase.from('foto').select('*').in('bezug_id', bezuege)
-    if (fotos.error) throw fotos.error
-    await db.fotos.bulkPut(fotos.data)
-  }
+  const bezuege = [...antworten.map((x) => x.id), ...maengel.map((x) => x.id)]
+  await db.fotos.bulkPut(await alleZu<Zeile<'foto'>>(bezuege, (ids, von, bis) => supabase.from('foto').select('*').in('bezug_id', ids).order('id').range(von, bis)))
 }
 
 // ---------------------------------------------------------------------------
