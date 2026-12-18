@@ -6,6 +6,7 @@ import QRCode from 'qrcode'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Auswahl } from '../../components/Auswahl'
 import { bestaetigen } from '../../components/Bestaetigung'
+import { Anweisung } from '../../components/Anweisung'
 import { Fotos } from '../../components/Fotos'
 import { datum } from '../../components/ui'
 import { BLATT_BESCHRIFTUNG_BREITE, BLATT_ERGEBNIS_BREITE, type PruefAnsicht } from '../../lib/ansicht'
@@ -24,6 +25,7 @@ import { altmangelEntscheiden, antwortSetzen, mangelAendern, mangelAnlegen, mang
 import { db, type Anlage, type Antwort, type Element, type Mangel, type Pruefart, type Pruefung } from '../../offline/db'
 import { antwortText } from '../../protokoll/pdfDoc'
 import { AMPEL_TEXT } from './ampel'
+import { AnweisungEingabe } from './AnweisungEingabe'
 
 /** Umschalter Liste / Protokoll über der Prüfung (zusammen mit usePruefAnsicht). */
 export function PruefAnsichtWahl({ wert, onWechsel }: { wert: PruefAnsicht; onWechsel: (a: PruefAnsicht) => void }) {
@@ -73,7 +75,7 @@ const ERGEBNIS_FARBE: Record<Ampel, string> = { gruen: 'border-green-700 text-gr
 
 export function ProtokollBlatt({
   pruefung, anlage, typName, typArt, pruefart, version, einschluss, abschnitte, antworten, neueMaengel, altMaengel, altEntscheidungen, ergebnis,
-  pruefer, nummer, abgeschlossen, teilVon, elemente, elementDef, elementListe = [], nurLesen, darfAltmaengel, onSetze, onAnlagendaten, children,
+  pruefer, nummer, abgeschlossen, teilVon, elemente, elementDef, elementListe = [], nurLesen, darfAltmaengel, onSetze, onStufe, onAnlagendaten, children,
 }: {
   pruefung: Pruefung
   anlage: Anlage
@@ -108,6 +110,8 @@ export function ProtokollBlatt({
   /** Mängel aus früheren Prüfungen entscheidet nur der Hauptprüfer */
   darfAltmaengel: boolean
   onSetze: (p: Punkt, w: AntwortWert) => void
+  /** Arbeitsanweisung mit Mängeln: Stufe gewählt */
+  onStufe: (p: Punkt, stufe: Stufe, w: AntwortWert) => void
   /** Anlagendaten ergänzen (Dialog der Prüfseite) */
   onAnlagendaten?: () => void
   /** Ergebnis, Unterschrift und Abschluss am Ende des Blatts */
@@ -254,14 +258,17 @@ export function ProtokollBlatt({
                   <div className="min-w-0 pt-2 text-sm hyphens-auto break-words">
                     {p.text}{p.pflicht && <span className="text-red-600" title={t('Pflichtangabe')}> *</span>}
                     {p.hinweis && <div className="text-xs text-slate-500">{p.hinweis}</div>}
+                    {p.typ === 'anweisung' && (nurLesen ? a?.text && <div className="whitespace-pre-line">{a.text}</div>
+                      : <div className="mt-1"><Anweisung text={p.anweisung} /></div>)}
                     {a?.bemerkung && <div className="text-xs text-slate-500">{a.bemerkung}</div>}
                   </div>
                   <div className="col-start-2 sm:col-start-3 sm:pt-0.5">
-                    <BlattEingabe punkt={p} antwort={a} nurLesen={nurLesen} pruefungId={pruefung.id} onSetze={(w) => onSetze(p, w)} />
+                    <BlattEingabe punkt={p} antwort={a} nurLesen={nurLesen} pruefungId={pruefung.id} onSetze={(w) => onSetze(p, w)}
+                      hatMangel={neueMaengel.some((m) => m.punkt_id === p.id)} onStufe={(s, w) => onStufe(p, s, w)} />
                   </div>
                   {neueMaengel.filter((m) => m.punkt_id === p.id).map((m) => (
                     <div key={m.id} className="col-[2/-1] pb-1.5">
-                      <BlattMangel mangel={m} pruefungId={pruefung.id} nurLesen={nurLesen} fotoPflicht={!!p.foto_bei_nok} />
+                      <BlattMangel mangel={m} pruefungId={pruefung.id} nurLesen={nurLesen} fotoPflicht={!!p.foto_bei_nok} ohneBeschreibung={p.typ === 'anweisung'} />
                     </div>
                   ))}
                 </div>
@@ -386,12 +393,14 @@ function Kreuz({ an, art, deaktiviert, onClick, children }: { an: boolean; art: 
 }
 
 /** Ergebnisspalte eines Prüfpunkts: ankreuzen bzw. eintragen; nur zum Lesen steht dort der Text wie im PDF. */
-function BlattEingabe({ punkt, antwort, nurLesen, pruefungId, onSetze }: {
+function BlattEingabe({ punkt, antwort, nurLesen, pruefungId, onSetze, hatMangel, onStufe }: {
   punkt: Punkt
   antwort?: Antwort
   nurLesen: boolean
   pruefungId: string
   onSetze: (w: AntwortWert) => void
+  hatMangel: boolean
+  onStufe: (stufe: Stufe, w: AntwortWert) => void
 }) {
   const [zahl, setZahl] = useState(antwort?.zahl?.toString().replace('.', ',') ?? '')
   const [text, setText] = useState(antwort?.text ?? '')
@@ -411,6 +420,12 @@ function BlattEingabe({ punkt, antwort, nurLesen, pruefungId, onSetze }: {
   )
 
   switch (punkt.typ) {
+    case 'anweisung':
+      return (
+        <AnweisungEingabe punkt={punkt} antwort={antwort} hatMangel={hatMangel} nurLesen={nurLesen} onSetze={onSetze} onStufe={onStufe}
+          knopf={(s, an, beschriftung, onClick) => <Kreuz key={s} an={an} art={s === 'io' ? 'gut' : s === 'nio' ? 'mangel' : 'entfaellt'} onClick={onClick}>{beschriftung}</Kreuz>}
+          feldKlasse="mt-0 field-sizing-content min-h-14 rounded-none border-0 border-b-2 border-dotted border-slate-400 bg-transparent px-1 py-1 text-sm font-normal shadow-none" />
+      )
     case 'status':
       return (
         <div className="flex flex-wrap gap-x-1">
@@ -467,12 +482,14 @@ function BlattEingabe({ punkt, antwort, nurLesen, pruefungId, onSetze }: {
 }
 
 /** Mangel auf dem Blatt: Stufe und Beschreibung wie im PDF, hier bearbeitbar, mit Fotos. */
-function BlattMangel({ mangel, pruefungId, nurLesen, fotoPflicht, loeschbar, bezug }: {
+function BlattMangel({ mangel, pruefungId, nurLesen, fotoPflicht, loeschbar, bezug, ohneBeschreibung }: {
   mangel: Mangel
   pruefungId: string
   nurLesen: boolean
   fotoPflicht?: boolean
   loeschbar?: boolean
+  /** Arbeitsanweisung: die Beschreibung ist das Ergebnis am Prüfpunkt */
+  ohneBeschreibung?: boolean
   /** z. B. das Element, an dem der Mangel festgestellt wurde */
   bezug?: string
 }) {
@@ -493,7 +510,7 @@ function BlattMangel({ mangel, pruefungId, nurLesen, fotoPflicht, loeschbar, bez
         )}
         {bezug && <span className="text-xs text-slate-500">{bezug}</span>}
       </div>
-      {nurLesen ? <p className="text-sm">{mangel.beschreibung || '–'}</p> : (
+      {ohneBeschreibung ? null : nurLesen ? <p className="text-sm">{mangel.beschreibung || '–'}</p> : (
         <textarea rows={2} aria-label={t('Mangelbeschreibung')} value={beschreibung} placeholder={t('Was genau ist mangelhaft?')}
           onChange={(e) => setBeschreibung(e.target.value)} onBlur={() => { if (beschreibung !== mangel.beschreibung) void mangelAendern(mangel.id, { beschreibung }) }}
           className="mt-0 field-sizing-content min-h-14 rounded-none border-0 border-b-2 border-dotted border-red-300 bg-transparent px-1 py-1 text-sm shadow-none" />

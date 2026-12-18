@@ -12,3 +12,6 @@ export const ENTWICKLER_ZEIGEN = import.meta.env?.VITE_ENTWICKLER !== 'nein'
  */
 export const LIZENZ_LINK: string = import.meta.env?.VITE_LIZENZ_LINK || ''
 export const LIZENZ_NAME: string = import.meta.env?.VITE_LIZENZ_NAME || t('Lizenz')
+
+/** GitHub Sponsors: nur in der freien Fassung, Kundeninstanzen zeigen keinen Sponsoren-Link. */
+export const SPONSOR_LINK = LIZENZ_LINK ? 'https://github.com/sponsors/tommx0' : ''

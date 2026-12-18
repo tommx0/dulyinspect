@@ -46,6 +46,7 @@ export function PunktDialogInhalt({ punkt, vorlage, alle, vorherige, abschnitte,
     if (sauber.typ !== 'ja_nein') delete sauber.gut
     if (sauber.typ !== 'auswahl') delete sauber.optionen
     if (sauber.typ === 'text' || sauber.typ === 'foto') { delete sauber.vorschlag_stufe; delete sauber.foto_bei_nok }
+    if (sauber.typ === 'anweisung') { sauber.anweisung = sauber.anweisung?.trim(); delete sauber.vorschlag_stufe } else delete sauber.anweisung
     if (!sauber.hinweis?.trim()) delete sauber.hinweis
     if (!sauber.nur_wenn) delete sauber.nur_wenn
     if (!sauber.wirkungen?.length) delete sauber.wirkungen
@@ -94,6 +95,17 @@ export function PunktDialogInhalt({ punkt, vorlage, alle, vorherige, abschnitte,
             {Object.entries(PUNKT_TYPEN).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Auswahl>
         </div>
+
+        {p.typ === 'anweisung' && (
+          <div className="sm:col-span-2">
+            <label htmlFor="p-anweisung">{t('Arbeitsanweisung')} <span className="text-red-600">*</span></label>
+            <textarea id="p-anweisung" rows={6} required value={p.anweisung ?? ''} onChange={(e) => setze('anweisung', e.target.value)}
+              placeholder={t('Was ist zu tun? Ein Schritt je Zeile, z. B.\n1. Anlage spannungsfrei schalten\n2. Filter wechseln')} />
+            <p className="mt-1 text-xs text-slate-500">
+              {t('Der Prüfpunkt oben ist der kurze Titel und steht im Protokoll, die Anweisung nicht. Der Prüfer antwortet mit „Erledigt ohne Mängel“ oder „Erledigt mit Mängeln“, trägt das Ergebnis als Freitext ein und wählt bei einem Mangel die Stufe selbst.')}
+            </p>
+          </div>
+        )}
 
         {p.typ === 'messwert' && (
           <>
@@ -161,7 +173,7 @@ export function PunktDialogInhalt({ punkt, vorlage, alle, vorherige, abschnitte,
           <label className="flex items-center gap-2 font-normal">
             <input type="checkbox" checked={!!p.pflicht} onChange={(e) => setze('pflicht', e.target.checked)} /> {t('Pflichtangabe')}
           </label>
-          {kannMangel && (
+          {(kannMangel || p.typ === 'anweisung') && (
             <label className="flex items-center gap-2 font-normal">
               <input type="checkbox" checked={!!p.foto_bei_nok} onChange={(e) => setze('foto_bei_nok', e.target.checked || undefined)} /> {t('Foto bei Mangel Pflicht')}
             </label>

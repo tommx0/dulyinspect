@@ -8,6 +8,7 @@ import { AustauschBadges } from '../components/AustauschHinweis'
 import { Dashboard } from '../components/Dashboard'
 import { InbetriebnahmeHinweis } from '../components/InbetriebnahmeHinweis'
 import { SachkundeHinweis } from '../components/SachkundeHinweis'
+import { SponsorKnopf } from '../components/Sponsor'
 import { ArtSymbol, EtikettText, Weiter } from '../components/Symbole'
 import { AnsichtWahl, Badge, datum, Fehler, Kacheln, Seite } from '../components/ui'
 import { useAnsicht } from '../lib/ansicht'
@@ -34,7 +35,7 @@ export default function Start() {
   const gross = useGrosserBildschirm()
   if (!gross) return <StartEinfach />
   return (
-    <Seite titel={t('Hallo {name}', { name: benutzer?.name?.split(' ')[0] || '' }).trim()} breit aktionen={<Pruefen className="px-6 py-3" />}>
+    <Seite titel={t('Hallo {name}', { name: benutzer?.name?.split(' ')[0] || '' }).trim()} breit aktionen={<><SponsorKnopf /><Pruefen className="px-6 py-3" /></>}>
       <InbetriebnahmeHinweis />
       <AnlageFinden />
       <VerschluesselungEinrichten />
@@ -62,7 +63,7 @@ function StartEinfach() {
       .limit(50)))
 
   return (
-    <Seite titel={t('Hallo {name}', { name: benutzer?.name?.split(' ')[0] || '' }).trim()}>
+    <Seite titel={t('Hallo {name}', { name: benutzer?.name?.split(' ')[0] || '' }).trim()} aktionen={<SponsorKnopf />}>
       <InbetriebnahmeHinweis />
       <Pruefen className="w-full py-4" />
       <AnlageFinden />

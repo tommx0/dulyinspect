@@ -6,6 +6,7 @@ import { t } from './sprache'
 
 type Kopf = Zeile<'checkliste'>
 type Version = Zeile<'checkliste_version'>
+export type DemoVersion = Version
 
 export const SIMULATION_TEXT = t('Demomodus: Ihre Änderungen wurden nur simuliert und nicht gespeichert. Sie bleiben sichtbar, bis Sie die Seite neu laden oder sich abmelden.')
 
@@ -14,6 +15,8 @@ export interface Simulation {
   kopf?: Kopf
   versionen?: Version[]
   neu?: boolean
+  /** Im Demo gelöscht: nur ausgeblendet */
+  geloescht?: boolean
 }
 
 let simulationen = new Map<string, Simulation>()
@@ -51,6 +54,10 @@ export function simVersionenSetzen(id: string, versionen: Version[]) {
   setzen(id, { versionen })
 }
 
+export function simLoeschen(id: string) {
+  setzen(id, { geloescht: true })
+}
+
 /** Beim Abmelden: nichts für den nächsten Benutzer im Tab liegen lassen. */
 export function simulationenVergessen() {
   simulationen = new Map()
@@ -71,6 +78,7 @@ export function simNeu(name: string, beschreibung: string | null, punkte: Versio
     versionen: [{
       id: crypto.randomUUID(), checkliste_id: id, version: 1, status: 'entwurf', punkte, abschnitte,
       erstellt_am: zeit, erstellt_von: null, geaendert_am: zeit, freigegeben_am: null, freigegeben_von: null,
+      ungueltig_am: null, ungueltig_von: null, ungueltig_grund: null,
     }],
   })
   return id
@@ -89,6 +97,12 @@ export function versionFreigeben(liste: Version[], versionId: string): Version[]
     : v.status === 'freigegeben' ? { ...v, status: 'archiviert' } : v)
 }
 
+/** Freigegebene Version für ungültig erklären (checkliste_version_ungueltig) */
+export function versionUngueltig(liste: Version[], versionId: string, grund: string): Version[] {
+  const zeit = jetzt()
+  return liste.map((v) => (v.id === versionId && v.status === 'freigegeben' ? { ...v, status: 'ungueltig', ungueltig_am: zeit, ungueltig_grund: grund, geaendert_am: zeit } : v))
+}
+
 /** Neuer Entwurf aus der freigegebenen (sonst der neuesten) Version; die neue Version steht vorn. */
 export function neuerEntwurf(liste: Version[]): { liste: Version[]; id: string } {
   const sortiert = [...liste].sort((a, b) => b.version - a.version)
@@ -98,6 +112,7 @@ export function neuerEntwurf(liste: Version[]): { liste: Version[]; id: string }
   const entwurf: Version = {
     ...basis, id, version: (sortiert[0]?.version ?? 0) + 1, status: 'entwurf',
     erstellt_am: zeit, erstellt_von: null, geaendert_am: zeit, freigegeben_am: null, freigegeben_von: null,
+    ungueltig_am: null, ungueltig_von: null, ungueltig_grund: null,
   }
   return { liste: [entwurf, ...sortiert], id }
 }

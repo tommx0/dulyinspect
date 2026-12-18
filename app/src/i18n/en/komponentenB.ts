@@ -395,10 +395,6 @@ export const KOMPONENTENB: Record<string, string> = {
   'Checklisten und Anlagentypen importieren': 'Import checklists and system types',
   'Datei „{datei}“ enthält {listen} Checkliste(n) und {typen} Türtyp(en).': 'File “{datei}” contains {listen} checklist(s) and {typen} door type(s).',
   'Datei „{datei}“ enthält {listen} Checkliste(n) und {typen} Anlagentyp(en).': 'File “{datei}” contains {listen} checklist(s) and {typen} system type(s).',
-  'Neue Checklisten werden als Entwurf angelegt. Gibt es eine Checkliste mit gleichem Namen und anderem Inhalt, kommt der Inhalt als neue Entwurfsversion dazu. Vorhandene Türtypen bleiben, fehlende Prüfarten werden ergänzt. Freigegeben wird nichts automatisch.':
-    'New checklists are created as drafts. If a checklist with the same name but different content exists, the content is added as a new draft version. Existing door types are kept, missing inspection types are added. Nothing is approved automatically.',
-  'Neue Checklisten werden als Entwurf angelegt. Gibt es eine Checkliste mit gleichem Namen und anderem Inhalt, kommt der Inhalt als neue Entwurfsversion dazu. Vorhandene Anlagentypen bleiben, fehlende Prüfarten werden ergänzt. Freigegeben wird nichts automatisch.':
-    'New checklists are created as drafts. If a checklist with the same name but different content exists, the content is added as a new draft version. Existing system types are kept, missing inspection types are added. Nothing is approved automatically.',
   'Neue Checklisten (Entwurf v1)': 'New checklists (draft v1)',
   'Neue Entwurfsversion': 'New draft version',
   'Checklisten unverändert (gleicher Inhalt)': 'Checklists unchanged (same content)',

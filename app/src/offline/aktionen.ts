@@ -10,7 +10,7 @@ import { alleZu } from '../lib/alleZu'
 import { seitenweise } from '../lib/seitenweise'
 import { supabase, type Zeile } from '../lib/supabase'
 import { dateiVerschluesseln, speicherPfad, verschluesseln } from '../lib/verschluesselung'
-import { gemeinsamAbgleichen, meineId, objektAbgleichen, objektHerunterladen } from './abgleich'
+import { gemeinsamAbgleichen, meineId, objektAbgleichen, objektHerunterladen, pruefgrundlageAktualisieren } from './abgleich'
 import { db, type Element, type ElementErgebnis, type FotoZeile, type Mangel, type Pruefung, type Anlage, type Pruefart, type Version } from './db'
 import { istNetzwerkfehler, syncBisLeer, vormerken } from './sync'
 import { sachkundePflicht, tb } from '../lib/begriffe'
@@ -47,19 +47,40 @@ export async function pruefartenFuer(anlage: Pick<Anlage, 'anlagentyp_id'>): Pro
   return liste.sort((a, b) => a.reihenfolge - b.reihenfolge || a.name.localeCompare(b.name, 'de'))
 }
 
+const pruefartName = (typ: string, pruefart: Pruefart) => (pruefart.name === STANDARD_PRUEFART ? typ : `${typ} – ${pruefart.name}`)
+
+const ungueltigText = (name: string, grund: string) =>
+  tb('Die Checkliste für „{name}“ wurde für ungültig erklärt. Grund: {grund}. Admin: unter „Checklisten“ eine neue Version freigeben oder unter „Türtypen“ eine andere Checkliste auswählen.', { name, grund: grund.replace(/\.$/, '') })
+
 async function ohneChecklisteGrund(anlage: Anlage, pruefart: Pruefart | undefined): Promise<string> {
   const typ = await db.anlagentypen.get(anlage.anlagentyp_id)
   if (!typ) return tb('Der Türtyp dieser Tür ist auf diesem Gerät unbekannt. Bitte die Prüfung einmal online neu öffnen.')
   if (!pruefart) return tb('Für den Türtyp „{typ}“ ist keine Prüfart angelegt. Admin: unter „Türtypen“ eine Prüfart ergänzen.', { typ: typ.name })
-  const name = pruefart.name === STANDARD_PRUEFART ? typ.name : `${typ.name} – ${pruefart.name}`
+  const name = pruefartName(typ.name, pruefart)
+  const ungueltig = await ungueltigGrund(pruefart)
+  if (ungueltig !== null) return ungueltigText(name, ungueltig)
   if (!pruefart.checkliste_id) return tb('Dem Türtyp „{name}“ ist keine Checkliste zugeordnet. Admin: unter „Türtypen“ eine Checkliste auswählen.', { name })
   return t('Die Checkliste für „{name}“ ist noch nicht freigegeben. Admin: unter „Checklisten“ die Checkliste öffnen und „Freigeben“ wählen.', { name })
     + (navigator.onLine ? '' : t(' (Offline – nach der Freigabe einmal mit Netz erneut versuchen.)'))
 }
 
-export async function freigegebeneVersion(pruefart: Pruefart | undefined): Promise<Version | undefined> {
+/** Neueste Version der Checkliste einer Prüfart auf diesem Gerät, die freigegeben oder für ungültig erklärt ist. */
+async function geltendeVersion(pruefart: Pruefart | undefined): Promise<Version | undefined> {
   if (!pruefart?.checkliste_id) return undefined
-  return db.versionen.where('checkliste_id').equals(pruefart.checkliste_id).filter((v) => v.status === 'freigegeben').first()
+  const versionen = await db.versionen.where('checkliste_id').equals(pruefart.checkliste_id)
+    .filter((v) => v.status === 'freigegeben' || v.status === 'ungueltig').toArray()
+  return versionen.sort((a, b) => b.version - a.version)[0]
+}
+
+export async function freigegebeneVersion(pruefart: Pruefart | undefined): Promise<Version | undefined> {
+  const v = await geltendeVersion(pruefart)
+  return v?.status === 'freigegeben' ? v : undefined
+}
+
+/** Grund, wenn die zuletzt freigegebene Version der Checkliste für ungültig erklärt wurde (sonst null). */
+async function ungueltigGrund(pruefart: Pruefart | undefined): Promise<string | null> {
+  const v = await geltendeVersion(pruefart)
+  return v?.status === 'ungueltig' ? v.ungueltig_grund ?? '' : null
 }
 
 /** Sachkunde (wenn für die Art eingeschaltet) – der Server prüft beim Speichern noch einmal */
@@ -74,9 +95,13 @@ async function sachkundeFehlt(anlage: Anlage): Promise<string | null> {
 }
 
 /** Sachkunde, Prüfart und freigegebene Checkliste für eine neue Prüfung – oder der Grund, warum es nicht geht. */
-async function pruefungVorbereiten(anlage: Anlage, pruefartId?: string): Promise<{ pruefart: Pruefart; version: Version } | Extract<OeffnenErgebnis, { ok: false }>> {
+async function pruefungVorbereiten(anlage: Anlage, pruefartId?: string): Promise<{ pruefart: Pruefart; version: Version; einschluss?: Version } | Extract<OeffnenErgebnis, { ok: false }>> {
   const sachkunde = await sachkundeFehlt(anlage)
   if (sachkunde) return { ok: false, grund: sachkunde }
+  // Seit dem letzten Laden des Objekts kann eine neue Version freigegeben oder die Checkliste für ungültig erklärt worden sein
+  if (navigator.onLine) {
+    try { await pruefgrundlageAktualisieren(anlage.anlagentyp_id) } catch { /* offline oder Fehler: alte Daten behalten */ }
+  }
   let arten = await pruefartenFuer(anlage)
   if (!arten.length && navigator.onLine) {
     try { await objektHerunterladen(anlage.objekt_id) } catch { /* offline oder Fehler: alte Daten behalten */ }
@@ -85,14 +110,21 @@ async function pruefungVorbereiten(anlage: Anlage, pruefartId?: string): Promise
   if (!pruefartId && arten.length > 1) return { ok: false, auswahl: arten }
   let pruefart = pruefartId ? arten.find((p) => p.id === pruefartId) : arten[0]
   let version = await freigegebeneVersion(pruefart)
-  if (!version && navigator.onLine) {
+  if (!version && navigator.onLine && (await ungueltigGrund(pruefart)) === null) {
     // Vielleicht wurde die Checkliste erst nach dem Start der Prüfung freigegeben → Daten neu laden
     try { await objektHerunterladen(anlage.objekt_id) } catch { /* offline oder Fehler: alte Daten behalten */ }
     pruefart = (await pruefartenFuer(anlage)).find((p) => p.id === (pruefart?.id ?? pruefartId)) ?? pruefart
     version = await freigegebeneVersion(pruefart)
   }
   if (!pruefart || !version) return { ok: false, grund: await ohneChecklisteGrund(anlage, pruefart) }
-  return { pruefart, version }
+  // Auch eine mit abgefragte Checkliste (Wartung mit Inspektion) muss gültig sein: sonst fehlten ihre Punkte, ohne dass es auffällt
+  const mit = pruefart.einschluss_checkliste && pruefart.schliesst_ein_id ? await db.pruefarten.get(pruefart.schliesst_ein_id) : undefined
+  const ungueltig = await ungueltigGrund(mit)
+  if (mit && ungueltig !== null) {
+    const typ = await db.anlagentypen.get(anlage.anlagentyp_id)
+    return { ok: false, grund: ungueltigText(pruefartName(typ?.name ?? '', mit), ungueltig) }
+  }
+  return { pruefart, version, einschluss: await einschlussVersion(pruefart) }
 }
 
 /**
@@ -655,7 +687,7 @@ export async function pruefungOeffnen(anlage: Anlage, erfassung: 'scan' | 'manue
 
   const vorbereitet = await pruefungVorbereiten(anlage, pruefartId)
   if ('ok' in vorbereitet) return vorbereitet
-  return neuBeginnen(anlage, ich, vorbereitet.pruefart, vorbereitet.version, erfassung)
+  return neuBeginnen(anlage, ich, vorbereitet.pruefart, vorbereitet.version, erfassung, vorbereitet.einschluss)
 }
 
 /** Laufende Prüfungen einer Anlage auf dem Gerät: eigene (fortsetzen) und fremde (Absage oder Mitprüfen). */
@@ -670,10 +702,10 @@ async function laufendeFinden(anlage: Anlage, ich: string): Promise<{ eigene?: P
 }
 
 /** Neue Prüfung beginnen: online beim Server reserviert, offline lokal (eine gleichzeitige Prüfung eines Kollegen wird beim Sync zur Doppelprüfung). */
-async function neuBeginnen(anlage: Anlage, ich: string, pruefart: Pruefart, version: Version | null, erfassung: 'scan' | 'manuell'): Promise<OeffnenErgebnis> {
+async function neuBeginnen(anlage: Anlage, ich: string, pruefart: Pruefart, version: Version | null, erfassung: 'scan' | 'manuell', einschluss?: Version): Promise<OeffnenErgebnis> {
   const lesen = async () => (await db.pruefungen.where('anlage_id').equals(anlage.id).toArray()).filter((p) => !p.session_id && laeuft(p))
   const id = uuid()
-  const neu = neuePruefung(id, null, anlage, ich, pruefart, version, erfassung, await einschlussVersion(pruefart))
+  const neu = neuePruefung(id, null, anlage, ich, pruefart, version, erfassung, einschluss)
 
   // Demomodus: wie offline nur auf dem Gerät beginnen (die Outbox wird nie übertragen)
   if (navigator.onLine && !demoSperreAktiv()) {
@@ -751,7 +783,7 @@ async function teilpruefungOeffnen(tuer: Anlage, erfassung: 'scan' | 'manuell', 
   const vorbereitet = await pruefungVorbereiten(tuer, pruefartId)
   if ('ok' in vorbereitet) return vorbereitet
   const id = uuid()
-  const neu: Pruefung = { ...neuePruefung(id, null, tuer, h.pruefer_id, vorbereitet.pruefart, vorbereitet.version, erfassung), teil_von_id: h.id, fremd: h.pruefer_id !== ich }
+  const neu: Pruefung = { ...neuePruefung(id, null, tuer, h.pruefer_id, vorbereitet.pruefart, vorbereitet.version, erfassung, vorbereitet.einschluss), teil_von_id: h.id, fremd: h.pruefer_id !== ich }
 
   if (navigator.onLine && !demoSperreAktiv()) {
     try {

@@ -308,4 +308,11 @@ export const SERVER: Record<string, string> = {
   'Das Datum liegt mehr als {n} Monate zurück: Die Elemente wären ohnehin fällig': 'The date is more than {n} months ago: the components would be due anyway',
   'Bitte die Quelle angeben (z. B. Prüfprotokoll vom …)': 'Please enter the source (e.g. inspection report of …)',
   'Die Prüfart gehört nicht zum Anlagentyp dieser Elemente': 'The inspection type does not belong to the system type of these components',
+  // Checklisten löschen und für ungültig erklären (20261218091000_checkliste_ungueltig.sql)
+  'Nur freigegebene Versionen können für ungültig erklärt werden': 'Only approved versions can be declared invalid',
+  'Nur Admins dürfen Checklisten für ungültig erklären': 'Only admins may declare checklists invalid',
+  'Die Checkliste „{name}“ ist ungültig: {grund}': 'The checklist “{name}” is invalid: {grund}',
+  'Nur Admins dürfen Checklisten löschen': 'Only admins may delete checklists',
+  'Die Checkliste gibt es nicht mehr': 'The checklist no longer exists',
+  'Eine schon einmal freigegebene Checkliste kann nicht gelöscht, nur für ungültig erklärt werden': 'A checklist that has been approved before cannot be deleted, only declared invalid',
 }

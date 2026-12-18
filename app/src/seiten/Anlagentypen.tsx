@@ -4,6 +4,7 @@ import { ArtSymbol, PruefartChip, Weiter } from '../components/Symbole'
 import { AnsichtWahl, Badge, Dialog, Fehler, Kacheln, Leer, Seite, Tabelle } from '../components/ui'
 import { ARTEN, artDefinition, STANDARD_PRUEFART } from '../lib/anlagenarten'
 import { tb, useAnlagenarten } from '../lib/begriffe'
+import { istUngueltig } from '../lib/checklisteStatus'
 import { t } from '../lib/sprache'
 import { fehlertext, supabase, type Zeile } from '../lib/supabase'
 import { TUERANLAGE_TYP } from '../lib/tueranlage'
@@ -19,9 +20,9 @@ const KATEGORIEN = [
   { wert: 'sonstige', text: t('Sonstige') },
 ]
 
-type PruefartZeile = Zeile<'pruefart'> & { checkliste: { name: string } | null }
+type PruefartZeile = Zeile<'pruefart'> & { checkliste: { name: string; checkliste_version: { version: number; status: string }[] } | null }
 type Typ = Zeile<'anlagentyp'> & { pruefart: PruefartZeile[] }
-type Checkliste = { id: string; name: string }
+type Checkliste = { id: string; name: string; checkliste_version: { version: number; status: string }[] }
 
 export default function Anlagentypen() {
   const arten = useAnlagenarten()
@@ -30,8 +31,8 @@ export default function Anlagentypen() {
   const [fehler, setFehler] = useState('')
   const [ansicht, setAnsicht] = useAnsicht('anlagentypen')
   // Ohne den festen Typ der Türanlagen (je Objekt automatisch, siehe TueranlageMehrpersonen)
-  const typen = useAbfrage(() => supabase.from('anlagentyp').select('*, pruefart(*, checkliste(name))').neq('id', TUERANLAGE_TYP).order('name'))
-  const checklisten = useAbfrage(() => supabase.from('checkliste').select('id, name').eq('aktiv', true).order('name'))
+  const typen = useAbfrage(() => supabase.from('anlagentyp').select('*, pruefart(*, checkliste(name, checkliste_version(version, status)))').neq('id', TUERANLAGE_TYP).order('name'))
+  const checklisten = useAbfrage(() => supabase.from('checkliste').select('id, name, checkliste_version(version, status)').eq('aktiv', true).order('name'))
 
   const mehrereArten = arten.length > 1
   const liste = ((typen.daten ?? []) as Typ[]).filter((ty) => !filter || ty.anlagenart === filter)
@@ -42,7 +43,7 @@ export default function Anlagentypen() {
     <div key={p.id} className="py-0.5">{mitName(ty) ? <PruefartChip name={p.name} zusatz={': ' + t('{n} Monate', { n: p.intervall_monate })} /> : t('{n} Monate', { n: p.intervall_monate })}</div>
   ))
   const checklistenText = (ty: Typ) => aktivePruefarten(ty).map((p) => (
-    <div key={p.id}>{mitName(ty) && `${p.name}: `}{p.checkliste?.name ?? <Badge farbe="gelb">{t('keine')}</Badge>}</div>
+    <div key={p.id}>{mitName(ty) && `${p.name}: `}{p.checkliste?.name ?? <Badge farbe="gelb">{t('keine')}</Badge>}{p.checkliste && istUngueltig(p.checkliste.checkliste_version) && <> <Badge farbe="rot">{t('ungültig')}</Badge></>}</div>
   ))
   const duplizieren = (ty: Typ) => (
     <span className="flex gap-3">
@@ -217,8 +218,11 @@ function TypFormular({ typ, vorlage, arten, standardArt, checklisten, onAbbreche
           <label className="block">{t('Checkliste')}
             <Auswahl value={p.checkliste_id} onChange={(e) => aendern(i, { checkliste_id: e.target.value })}>
               <option value="">–</option>
-              {checklisten.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {checklisten.map((c) => <option key={c.id} value={c.id}>{c.name}{istUngueltig(c.checkliste_version) ? ` (${t('ungültig')})` : ''}</option>)}
             </Auswahl>
+            {checklisten.some((c) => c.id === p.checkliste_id && istUngueltig(c.checkliste_version)) && (
+              <span className="mt-1 block text-xs font-normal text-red-700">{t('Diese Checkliste ist ungültig. Mit ihr beginnen keine neuen Prüfungen, bis eine neue Version freigegeben ist.')}</span>
+            )}
           </label>
           {mehrere && <button type="button" className="btn-sekundaer" onClick={() => setPruefarten((l) => l.filter((_, j) => j !== i).map((x) => (x.schliesst_ein === p.schluessel ? { ...x, schliesst_ein: '' } : x)))}>{t('Entfernen')}</button>}
           {elementDef && (

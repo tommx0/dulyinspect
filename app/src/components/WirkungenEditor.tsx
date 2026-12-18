@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { kannMangel, STUFEN, type Punkt, type Stufe, type Wirkung } from '../lib/checkliste'
+import { stufeVorgebbar, STUFEN, type Punkt, type Stufe, type Wirkung } from '../lib/checkliste'
 import { BedingungsEditor } from './BedingungsEditor'
 import { Auswahl } from './Auswahl'
 import { t } from '../lib/sprache'
@@ -39,7 +39,7 @@ export function WirkungenEditor({ punkt, vorherige, alle, onChange }: {
     return neu
   }
   const messwert = punkt.typ === 'messwert'
-  const mangel = kannMangel(punkt)
+  const mangel = stufeVorgebbar(punkt)
   const hatQuellen = vorherige.length > 0
 
   return (
@@ -48,7 +48,8 @@ export function WirkungenEditor({ punkt, vorherige, alle, onChange }: {
       <p className="text-xs text-slate-500">
         {messwert
           ? t('Der Punkt bleibt sichtbar. Trifft die Bedingung zu, wird er zur Pflichtangabe, ein Mangel bekommt mindestens eine Stufe oder es gelten andere Grenzwerte.')
-          : t('Der Punkt bleibt sichtbar. Trifft die Bedingung zu, wird er zur Pflichtangabe, ein Mangel bekommt mindestens eine Stufe.')}
+          : mangel ? t('Der Punkt bleibt sichtbar. Trifft die Bedingung zu, wird er zur Pflichtangabe, ein Mangel bekommt mindestens eine Stufe.')
+            : t('Der Punkt bleibt sichtbar. Trifft die Bedingung zu, wird er zur Pflichtangabe.')}
       </p>
 
       {liste.map((e, i) => (

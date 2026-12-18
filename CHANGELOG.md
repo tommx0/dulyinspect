@@ -7,6 +7,23 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.97.0 – 2026-12-18
+
+Work instructions in checklists, and deleting or invalidating checklists. Includes three database
+migrations (applied automatically on the first start, after the backup).
+
+- **Work instruction** as a new answer type: the item shows the instruction, the inspector answers
+  "done without defects" or "done with defects", enters the result as free text and chooses the
+  defect level.
+- **Delete and invalidate checklists**: checklists that were never released can be deleted; released
+  ones can be declared invalid with a reason. New inspections are then blocked until a new version is
+  released, running ones can be finished.
+- **Import with a choice** for each checklist that already exists: new version, copy or skip.
+- Deleting, invalidating, exporting and importing are recorded in the log.
+- Fixed: devices with older data started inspections with a checklist version that had been replaced.
+- Fixed: texts longer than one page were missing from the PDF report.
+- A link to GitHub Sponsors on the start page and after a completed inspection.
+
 ## 2.96.0 – 2026-12-18
 
 Detector tree export, and complete data for very large systems. No database migration.

@@ -4,16 +4,18 @@ import { demoKnopf } from '../../lib/demo'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../../auth'
 import { bestaetigen } from '../../components/Bestaetigung'
+import { Anweisung } from '../../components/Anweisung'
 import { Fotos } from '../../components/Fotos'
 import { artFelder, eigenschaftenTrennen, eigenschaftenWerte, type AnlageWerte } from '../../components/anlageFelder'
 import { Formular } from '../../components/Formular'
 import { altmaengelJeElement, elementeOffen, elementeVorschlag, elementName, mitNachpruefung } from '../../lib/elemente'
+import { AnweisungEingabe } from './AnweisungEingabe'
 import { ElementePruefung } from './ElementePruefung'
 import { EtikettZuweisen } from './Etikett'
 import { artDefinition, feldText, type Eigenschaften } from '../../lib/anlagenarten'
 import { ArtSymbol, PruefartChip } from '../../components/Symbole'
 import { Badge, datum, Dialog, Fehler, Laden, Seite } from '../../components/ui'
-import { istSichtbar, mangelText, nachAbschnitt, STUFEN, wirksam, type Punkt, type Stufe } from '../../lib/checkliste'
+import { istMangel, istSichtbar, mangelText, nachAbschnitt, STUFEN, wirksam, type Punkt, type Stufe } from '../../lib/checkliste'
 import {
   ampelAus, bedingungsWerte, erlaubteErgebnisse, mangelVorschlag, offeneGruende, pruefstand,
   type Ampel, type AntwortWert,
@@ -23,7 +25,7 @@ import {
   mitpruefenBeenden, mitpruefungFertigZuruecknehmen, pruefungAbbrechen, pruefungLaden, pruefungOeffnen, anlageAendern,
   teileVon, tuerFertig, tuerNichtGeprueft, tuerWiederOeffnen,
 } from '../../offline/aktionen'
-import { gemeinsamAbgleichen, objektAbgleichen, objektBeobachten, pruefungBeobachten } from '../../offline/abgleich'
+import { gemeinsamAbgleichen, objektAbgleichen, objektBeobachten, pruefungBeobachten, versionsStandAktualisieren } from '../../offline/abgleich'
 import { db, metaLesen, metaSchreiben, type Mangel, type Pruefung } from '../../offline/db'
 import { useSyncStatus } from '../../offline/sync'
 import { MitpruefAnfragen } from './Mitpruefen'
@@ -35,6 +37,7 @@ import { entschluesseln } from '../../lib/verschluesselung'
 import { tb } from '../../lib/begriffe'
 import { t, tMeldung } from '../../lib/sprache'
 import { ProtokollKnopf } from '../../components/Pruefprotokolle'
+import { SponsorHinweis } from '../../components/Sponsor'
 import { RevisionStand } from './Revision'
 import { AMPEL_FARBE, AMPEL_TEXT } from './ampel'
 import { AbschlussUnterschrift, Doppelpruefung, FertigMelden, GrundDialog, OffeneGruende, ProtokollKontrollieren, WiederOeffnen } from './Abschluss'
@@ -150,6 +153,12 @@ export default function AnlagenPruefung() {
     return () => { clearInterval(t); ende() }
   }, [online, gemeinsam, pid])
 
+  // Wurde die Checkliste inzwischen für ungültig erklärt? Einmal beim Öffnen nachsehen; offline gilt der letzte Stand
+  const versionsIds = [d?.pruefung?.checkliste_version_id, d?.pruefung?.einschluss_version_id].filter(Boolean).join(',')
+  useEffect(() => {
+    if (online && versionsIds) void versionsStandAktualisieren(versionsIds.split(',')).catch(() => undefined)
+  }, [online, versionsIds])
+
   const hauptVersion = d?.version, einVersion = d?.einschlussVersion, einName = d?.einschlussName
   const punkte = useMemo(() => pruefungsPunkte((hauptVersion?.punkte ?? []) as unknown as Punkt[],
     einVersion ? { punkte: einVersion.punkte as unknown as Punkt[], name: einName ?? t('Eingeschlossene Prüfart') } : null),
@@ -220,21 +229,23 @@ export default function AnlagenPruefung() {
   /**
    * Mangel zum Punkt anlegen (Beschreibung aus der Antwort), bei angehobener Mindest-Stufe (Wirkung) nachziehen oder
    * entfernen, wenn er nicht mehr zutrifft. Eine noch nicht von Hand geänderte Beschreibung folgt der neuen Antwort
-   * (z. B. anderer Messwert); `bisher` ist die Antwort vor der Änderung.
+   * (z. B. anderer Messwert); `bisher` ist die Antwort vor der Änderung. Bei einer Arbeitsanweisung legt erst die Wahl der
+   * Stufe den Mangel an (stufeWaehlen), seine Beschreibung ist immer das eingetragene Ergebnis.
    */
   const mangelAbgleichen = async (punkt: Punkt, wert: AntwortWert | undefined, bisher: AntwortWert | undefined) => {
     const vorschlag = mangelVorschlag(punkt, wert)
     const vorhanden = neueMaengel.filter((m) => m.punkt_id === punkt.id)
     if (vorschlag !== null && vorhanden.length === 0) await mangelAnlegen(pruefung, punkt, vorschlag, undefined, undefined, wert)
-    if (vorschlag !== null) {
+    const mangelhaft = istMangel(punkt, wert)
+    if (mangelhaft) {
       for (const m of vorhanden) if (m.stufe < (punkt.mindest_stufe ?? 0)) await mangelAendern(m.id, { stufe: punkt.mindest_stufe })
       const neu = mangelText(punkt, wert)
       for (const m of vorhanden) {
-        const automatisch = m.beschreibung === punkt.text || m.beschreibung === mangelText(punkt, bisher)
+        const automatisch = punkt.typ === 'anweisung' || m.beschreibung === punkt.text || m.beschreibung === mangelText(punkt, bisher)
         if (automatisch && m.beschreibung !== neu) await mangelAendern(m.id, { beschreibung: neu })
       }
     }
-    if (vorschlag === null && vorhanden.length > 0) {
+    if (!mangelhaft && vorhanden.length > 0) {
       const mitFotos = vorhanden.some((m) => (fotosJe.get(m.id) ?? 0) > 0)
       if (!mitFotos || await bestaetigen(t('Der Mangel zu diesem Punkt hat Fotos. Mangel samt Fotos entfernen?'), { ok: t('Entfernen'), gefahr: true })) {
         for (const m of vorhanden) await mangelLoeschen(m.id)
@@ -264,6 +275,17 @@ export default function AnlagenPruefung() {
         const eff = wirksam(p, neueWerte, punkte)
         await mangelAbgleichen(eff, antwortJe[p.id], antwortJe[p.id])
       }
+    } catch (e) {
+      setFehler(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  /** Arbeitsanweisung „erledigt mit Mängeln“: der Prüfer hat die Stufe gewählt, damit entsteht der Mangel. */
+  const stufeWaehlen = async (punkt: Punkt, stufe: Stufe, wert: AntwortWert) => {
+    setFehler('')
+    try {
+      await antwortSetzen(pid, punkt.id, wert)
+      if (!neueMaengel.some((m) => m.punkt_id === punkt.id)) await mangelAnlegen(pruefung, punkt, stufe, undefined, undefined, wert)
     } catch (e) {
       setFehler(e instanceof Error ? e.message : String(e))
     }
@@ -369,6 +391,13 @@ export default function AnlagenPruefung() {
           {teilStand && <span>{t('{fertig} von {n} fälligen Türen erledigt', { fertig: teilStand.fertig, n: teilStand.tueren })}</span>}
         </button>
       )}
+      {[version, d.einschlussVersion].map((v) => v?.status === 'ungueltig' && v.ungueltig_am && (laeuftNoch || pruefung.begonnen_am > v.ungueltig_am) && (
+        <div key={v.id} className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900" data-checkliste-ungueltig>
+          <p className="font-medium">{t('Die Checkliste dieser Prüfung (Version {version}) wurde am {datum} für ungültig erklärt. Grund: {grund}', { version: v.version, datum: datum(v.ungueltig_am), grund: v.ungueltig_grund ?? '–' })}</p>
+          <p>{laeuftNoch ? t('Sie können diese Prüfung noch fertig machen. Bitte den Grund dabei beachten.')
+            : t('Die Prüfung wurde begonnen, als die Checkliste schon ungültig war (ohne Netz). Bitte prüfen, ob sie wiederholt werden muss.')}</p>
+        </div>
+      ))}
       {!anlage.etikett_id && !nurLesen && !istBestandArt(d.typArt) && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <span>{tb('Diese Tür hat noch kein Etikett.')}</span>
@@ -490,6 +519,7 @@ export default function AnlagenPruefung() {
           <ProtokollKontrollieren />
           <ProtokollKnopf pruefungId={pid} revision={pruefung.revision} abgeschlossen={!!pruefung.abgeschlossen_am && !!pruefung.protokoll_nr}
             darf={istAdmin || pruefung.pruefer_id === ich || (d.mitpruefer ?? []).some((m) => m.benutzer_id === ich && (m.status === 'zugelassen' || m.status === 'entfernt'))} />
+          <SponsorHinweis />
         </section>
       )}
       <Dialog offen={oeffnenOffen} titel={t('Prüfung wieder öffnen')} onSchliessen={() => setOeffnenOffen(false)}>
@@ -581,7 +611,7 @@ export default function AnlagenPruefung() {
           abgeschlossen={pruefung.status === 'geprueft' && !!(teil ? haupt?.abgeschlossen_am : pruefung.abgeschlossen_am)}
           teilVon={teil ? tueranlageText ?? t('Türanlage') : undefined}
           elemente={elementeTeil} elementDef={elementDef} elementListe={d.elemente}
-          nurLesen={nurLesen} darfAltmaengel={istHaupt} onSetze={(p, w) => void setze(p, w)}
+          nurLesen={nurLesen} darfAltmaengel={istHaupt} onSetze={(p, w) => void setze(p, w)} onStufe={(p, s, w) => void stufeWaehlen(p, s, w)}
           onAnlagendaten={!nurLesen && !istBestandArt(d.typArt) ? () => setAnlagendaten(true) : undefined}>
           {ende}
         </ProtokollBlatt>
@@ -629,12 +659,14 @@ export default function AnlagenPruefung() {
                       {p.hinweis && <div className="text-xs text-slate-500">{p.hinweis}</div>}
                     </div>
                   </div>
-                  <div className="pl-8">
+                  <div className="space-y-2 pl-8">
+                    <Anweisung text={p.anweisung} />
                     <PunktEingabe punkt={p} antwort={a} nurLesen={nurLesen} onSetze={(w) => void setze(p, w)} sessionId={pid}
+                      hatMangel={maengelHier.length > 0} onStufe={(s, w) => void stufeWaehlen(p, s, w)}
                       antwortId={a?.id} onFotoAntwort={async () => { if (!a) await antwortSetzen(pid, p.id, { text: 'foto' }) }} />
                     {maengelHier.map((m) => (
                       <MangelKarte key={m.id} mangel={m} sessionId={pid} nurLesen={nurLesen}
-                        fotoPflicht={!!p.foto_bei_nok} />
+                        fotoPflicht={!!p.foto_bei_nok} ohneBeschreibung={p.typ === 'anweisung'} />
                     ))}
                   </div>
                 </div>
@@ -679,11 +711,13 @@ function Knopf({ aktiv, farbe, onClick, children, deaktiviert }: { aktiv: boolea
   )
 }
 
-function PunktEingabe({ punkt, antwort, nurLesen, onSetze, sessionId, antwortId, onFotoAntwort }: {
+function PunktEingabe({ punkt, antwort, nurLesen, onSetze, hatMangel, onStufe, sessionId, antwortId, onFotoAntwort }: {
   punkt: Punkt
   antwort?: { status: string | null; zahl: number | null; text: string | null }
   nurLesen: boolean
   onSetze: (w: AntwortWert) => void
+  hatMangel: boolean
+  onStufe: (stufe: Stufe, w: AntwortWert) => void
   sessionId: string
   antwortId?: string
   onFotoAntwort: () => Promise<void>
@@ -696,6 +730,14 @@ function PunktEingabe({ punkt, antwort, nurLesen, onSetze, sessionId, antwortId,
   )
 
   switch (punkt.typ) {
+    case 'anweisung':
+      return (
+        <AnweisungEingabe punkt={punkt} antwort={antwort} hatMangel={hatMangel} nurLesen={nurLesen} onSetze={onSetze} onStufe={onStufe}
+          knopf={(s, an, beschriftung, onClick) => (
+            <Knopf key={s} aktiv={an} farbe={s === 'io' ? 'bg-green-600 text-white' : s === 'nio' ? 'bg-red-600 text-white' : 'bg-slate-500 text-white'}
+              deaktiviert={nurLesen} onClick={onClick}>{beschriftung}</Knopf>
+          )} />
+      )
     case 'status':
       return (
         <div className="flex gap-2">
@@ -773,12 +815,14 @@ function NachpruefenHinweis({ anzahl, moeglich, onNachpruefen, spaeter }: { anza
   )
 }
 
-function MangelKarte({ mangel, sessionId, nurLesen, fotoPflicht, loeschbar }: {
+function MangelKarte({ mangel, sessionId, nurLesen, fotoPflicht, loeschbar, ohneBeschreibung }: {
   mangel: Mangel
   sessionId: string
   nurLesen: boolean
   fotoPflicht?: boolean
   loeschbar?: boolean
+  /** Arbeitsanweisung: die Beschreibung ist das Ergebnis darüber */
+  ohneBeschreibung?: boolean
 }) {
   const [beschreibung, setBeschreibung] = useState(mangel.beschreibung)
   // Beschreibung von außen geändert (folgt der Antwort, Abgleich): übernehmen
@@ -793,9 +837,9 @@ function MangelKarte({ mangel, sessionId, nurLesen, fotoPflicht, loeschbar }: {
           {([1, 2, 3] as Stufe[]).map((s) => <option key={s} value={s}>{t('Stufe {stufe} – {text}', { stufe: s, text: STUFEN[s] })}</option>)}
         </Auswahl>
       </div>
-      <textarea rows={2} aria-label={t('Mangelbeschreibung')} disabled={nurLesen} value={beschreibung}
+      {!ohneBeschreibung && <textarea rows={2} aria-label={t('Mangelbeschreibung')} disabled={nurLesen} value={beschreibung}
         placeholder={t('Was genau ist mangelhaft?')} onChange={(e) => setBeschreibung(e.target.value)}
-        onBlur={() => { if (beschreibung !== mangel.beschreibung) void mangelAendern(mangel.id, { beschreibung }) }} />
+        onBlur={() => { if (beschreibung !== mangel.beschreibung) void mangelAendern(mangel.id, { beschreibung }) }} />}
       <Fotos sessionId={sessionId} bezugTyp="mangel" bezugId={mangel.id} nurLesen={nurLesen}
         hinweis={fotoPflicht ? t('Foto erforderlich') : undefined} />
       {loeschbar && !nurLesen && (

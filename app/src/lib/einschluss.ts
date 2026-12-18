@@ -11,6 +11,8 @@ export const EINSCHLUSS_PRAEFIX = 'ein:'
 export const istEingeschlossen = (punktId: string) => punktId.startsWith(EINSCHLUSS_PRAEFIX)
 
 const textNorm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
+/** Gleiche Punkte: gleicher Text und Typ, bei Arbeitsanweisungen auch dieselbe Anweisung */
+const kennung = (p: Punkt) => [p.typ, textNorm(p.text), textNorm(p.anweisung ?? '')].join('|')
 
 function umbenannt(b: Bedingung, id: (alt: string) => string): Bedingung {
   if (!istGruppe(b)) return { ...b, punkt: id(b.punkt) }
@@ -25,12 +27,12 @@ function umbenannt(b: Bedingung, id: (alt: string) => string): Bedingung {
 export function pruefungsPunkte(haupt: Punkt[], einschluss?: { punkte: Punkt[]; name: string } | null): Punkt[] {
   if (!einschluss?.punkte.length) return haupt
   const gleich = new Map<string, string>()
-  for (const p of haupt) if (!p.nur_wenn) gleich.set(`${p.typ}|${textNorm(p.text)}`, p.id)
+  for (const p of haupt) if (!p.nur_wenn) gleich.set(kennung(p), p.id)
   // Eingeschlossener Punkt → ID in der Prüfung (doppelte zeigen auf den Punkt der Hauptcheckliste)
   const ids = new Map<string, string>()
   const doppelt = new Set<string>()
   for (const p of einschluss.punkte) {
-    const da = !p.nur_wenn ? gleich.get(`${p.typ}|${textNorm(p.text)}`) : undefined
+    const da = !p.nur_wenn ? gleich.get(kennung(p)) : undefined
     if (da) doppelt.add(p.id)
     ids.set(p.id, da ?? EINSCHLUSS_PRAEFIX + p.id)
   }

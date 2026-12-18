@@ -58,7 +58,8 @@ function operatoren(ref: Punkt | undefined): { op: Op; label: string }[] {
       { op: 'ist', label: t('ist') }, { op: 'ist_nicht', label: t('ist nicht') }, { op: 'in', label: t('ist eines von') },
       ...(ref.optionen?.some((o) => o.mangel) ? mangel : []),
     ]
-    case 'status': return [{ op: 'ist', label: t('ist') }, { op: 'ist_nicht', label: t('ist nicht') }, { op: 'in', label: t('ist eines von') }]
+    case 'status':
+    case 'anweisung': return [{ op: 'ist', label: t('ist') }, { op: 'ist_nicht', label: t('ist nicht') }, { op: 'in', label: t('ist eines von') }]
     case 'messwert': return [
       { op: 'unter', label: t('ist kleiner als') }, { op: 'ueber', label: t('ist größer als') }, { op: 'zwischen', label: t('liegt zwischen') },
       { op: 'mangel', label: t('liegt außerhalb Soll') }, { op: 'kein_mangel', label: t('liegt im Soll') },

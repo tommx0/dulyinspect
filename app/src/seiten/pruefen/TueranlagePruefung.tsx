@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router'
 import { useAuth } from '../../auth'
 import { bestaetigen } from '../../components/Bestaetigung'
 import { ProtokollKnopf } from '../../components/Pruefprotokolle'
+import { SponsorHinweis } from '../../components/Sponsor'
 import { ArtSymbol, EtikettText, Weiter } from '../../components/Symbole'
 import { Badge, datum, Dialog, Fehler, Seite } from '../../components/ui'
 import { nachzupruefen, offeneMaengelJe } from '../../lib/maengel'
@@ -209,6 +210,7 @@ export function TueranlagePruefung({ pid }: { pid: string }) {
           <ProtokollKontrollieren />
           <ProtokollKnopf pruefungId={pid} revision={pruefung.revision} abgeschlossen={!!pruefung.abgeschlossen_am && !!pruefung.protokoll_nr}
             darf={istAdmin || pruefung.pruefer_id === ich || mitpruefer.some((m) => m.benutzer_id === ich && (m.status === 'zugelassen' || m.status === 'entfernt'))} />
+          <SponsorHinweis />
         </section>
       )}
       {d.abgelehnt && laeuftNoch && (

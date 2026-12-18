@@ -60,7 +60,8 @@ function kandidaten(p: Punkt, punkte: Punkt[]): AntwortWert[] {
   switch (p.typ) {
     case 'ja_nein': return [{ text: 'ja' }, { text: 'nein' }]
     case 'auswahl': return (p.optionen ?? []).filter((o) => o.wert).map((o) => ({ text: o.wert }))
-    case 'status': return [{ status: 'io' }, { status: 'nio' }, { status: 'entfaellt' }]
+    case 'status':
+    case 'anweisung': return [{ status: 'io' }, { status: 'nio' }, { status: 'entfaellt' }]
     case 'messwert': return messwertKandidaten(p, punkte)
     default: return [{}]
   }

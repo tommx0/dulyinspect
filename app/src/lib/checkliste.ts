@@ -10,6 +10,7 @@ export const PUNKT_TYPEN = {
   auswahl: t('Auswahl'),
   text: t('Freitext'),
   foto: t('Foto'),
+  anweisung: t('Arbeitsanweisung'),
 } as const
 
 export type PunktTyp = keyof typeof PUNKT_TYPEN
@@ -84,6 +85,8 @@ export interface Punkt {
   gut?: 'ja' | 'nein'
   // auswahl
   optionen?: Option[]
+  /** Arbeitsanweisung: was zu tun ist, mehrzeilig (`text` ist der kurze Titel) */
+  anweisung?: string
   nur_wenn?: Bedingung
   wirkungen?: Wirkung[]
   /** Nur abgeleitet (siehe `wirksam`), wird nie gespeichert: Mangelstufe mindestens */
@@ -91,15 +94,25 @@ export interface Punkt {
 }
 
 export interface AntwortWert {
+  /** Arbeitsanweisung: io = erledigt ohne Mängel, nio = erledigt mit Mängeln */
   status?: 'io' | 'nio' | 'entfaellt' | null
   zahl?: number | null
+  /** Arbeitsanweisung: Ergebnis als Freitext, zusätzlich zum Status */
   text?: string | null
 }
 
 /** Antworten für Bedingungen, je Punkt-ID. Ein reiner Text gilt als Antworttext (Ja/Nein, Auswahl). */
 export type BedingungsWerte = Record<string, string | AntwortWert | undefined>
 
-/** Bedeutet die Antwort einen Mangel? Liefert die vorgeschlagene Stufe oder null. */
+/** Bedeutet die Antwort einen Mangel? */
+export function istMangel(punkt: Punkt, a: AntwortWert | undefined): boolean {
+  return punkt.typ === 'anweisung' ? a?.status === 'nio' : mangelVorschlag(punkt, a) !== null
+}
+
+/**
+ * Stufe, mit der ein Mangel aus dieser Antwort automatisch angelegt wird, sonst null. Bei einer Arbeitsanweisung immer null:
+ * dort wählt der Prüfer die Stufe selbst, erst damit entsteht der Mangel (ob die Antwort einer ist, sagt istMangel).
+ */
 export function mangelVorschlag(punkt: Punkt, a: AntwortWert | undefined): Stufe | null {
   if (!a) return null
   const stufe = (s?: Stufe) => Math.max(s ?? punkt.vorschlag_stufe ?? 2, punkt.mindest_stufe ?? 0) as Stufe
@@ -144,6 +157,9 @@ export function mangelText(punkt: Punkt, a: AntwortWert | undefined): string {
       return a?.text ? `${text}: ${a.text}${punkt.gut ? ` (erwartet: ${punkt.gut})` : ''}` : `${text}: nicht in Ordnung`
     case 'auswahl':
       return a?.text ? `${text}: ${a.text}` : `${text}: nicht in Ordnung`
+    // Das eingetragene Ergebnis ist die Beschreibung; solange es fehlt, ist auch der Mangel nicht beschrieben
+    case 'anweisung':
+      return a?.text?.trim() ? `${text}: ${a.text.trim()}` : ''
     default:
       return text
   }
@@ -151,7 +167,8 @@ export function mangelText(punkt: Punkt, a: AntwortWert | undefined): string {
 
 function hatAntwort(punkt: Punkt, a: AntwortWert): boolean {
   switch (punkt.typ) {
-    case 'status': return !!a.status
+    case 'status':
+    case 'anweisung': return !!a.status
     case 'messwert': return a.zahl != null || a.status === 'entfaellt'
     case 'ja_nein':
     case 'auswahl':
@@ -170,13 +187,13 @@ function blattErfuellt(b: Blatt, werte: BedingungsWerte, alle: Punkt[] | undefin
   const a: AntwortWert | undefined = typeof roh === 'string' ? { text: roh } : roh
   if (!a) return false
   if (b.mangel !== undefined) {
-    return !!ref && hatAntwort(ref, a) && (mangelVorschlag(wirksam(ref, werte, alle, tiefe + 1), a) !== null) === b.mangel
+    return !!ref && hatAntwort(ref, a) && istMangel(wirksam(ref, werte, alle, tiefe + 1), a) === b.mangel
   }
   if (b.unter !== undefined || b.ueber !== undefined) {
     if (a.zahl == null) return false
     return (b.unter === undefined || a.zahl < b.unter) && (b.ueber === undefined || a.zahl > b.ueber)
   }
-  const w = (ref?.typ === 'status' ? a.status : a.text) ?? undefined
+  const w = (ref?.typ === 'status' || ref?.typ === 'anweisung' ? a.status : a.text) ?? undefined
   if (w === undefined) return false
   if (b.in) return b.in.includes(w)
   if (b.ist_nicht !== undefined) return w !== b.ist_nicht
@@ -241,22 +258,27 @@ export function bedingungsWerte(b: Blatt): string[] {
 /** Antwortwerte, auf die sich `ist` / `ist_nicht` / `in` beziehen können. */
 export function erlaubteWerte(p: Punkt): string[] {
   if (p.typ === 'ja_nein') return ['ja', 'nein']
-  if (p.typ === 'status') return ['io', 'nio', 'entfaellt']
+  if (p.typ === 'status' || p.typ === 'anweisung') return ['io', 'nio', 'entfaellt']
   if (p.typ === 'auswahl') return (p.optionen ?? []).map((o) => o.wert)
   return []
 }
 
 const STATUS_TEXT: Record<string, string> = { io: t('i.O.'), nio: t('n.i.O.'), entfaellt: t('entfällt') }
+const ANWEISUNG_TEXT: Record<string, string> = { io: t('Erledigt ohne Mängel'), nio: t('Erledigt mit Mängeln'), entfaellt: t('entfällt') }
 
 /** Anzeigetext eines Antwortwerts. */
 export function wertText(p: Punkt | undefined, wert: string): string {
   if (p?.typ === 'ja_nein') return wert === 'ja' ? t('Ja') : wert === 'nein' ? t('Nein') : wert
   if (p?.typ === 'status') return STATUS_TEXT[wert] ?? wert
+  if (p?.typ === 'anweisung') return ANWEISUNG_TEXT[wert] ?? wert
   return wert
 }
 
 /** Punkttypen, deren Antwort ein Mangel sein kann. */
-export const kannMangel = (p: Punkt) => p.typ === 'status' || p.typ === 'messwert' || p.typ === 'ja_nein' || p.typ === 'auswahl'
+export const kannMangel = (p: Punkt) => stufeVorgebbar(p) || p.typ === 'anweisung'
+
+/** Punkttypen, deren Mangelstufe die Checkliste vorgeben kann; bei einer Arbeitsanweisung wählt sie der Prüfer. */
+export const stufeVorgebbar = (p: Punkt) => p.typ === 'status' || p.typ === 'messwert' || p.typ === 'ja_nein' || p.typ === 'auswahl'
 
 /** Punkttypen, die als Quelle einer Bedingung taugen. */
 export const istBedingungsQuelle = (p: Punkt) => p.typ !== 'text' && p.typ !== 'foto'
@@ -273,6 +295,7 @@ export function zweigeVon(p: Punkt): Zweig[] {
   switch (p.typ) {
     case 'ja_nein':
     case 'status':
+    case 'anweisung':
       return erlaubteWerte(p).map((w) => ({ schluessel: w, label: wertText(p, w), blatt: { ist: w } }))
     case 'auswahl':
       return erlaubteWerte(p).filter(Boolean).map((w) => ({ schluessel: w, label: w, blatt: { ist: w } }))
@@ -396,7 +419,7 @@ function pruefeWirkungen(p: Punkt, vorher: Map<string, Punkt>, fehler: string[])
     if (w.pflicht !== undefined && w.pflicht !== true) fehler.push(t('{id}: Wirkung „Pflicht“ muss „ja“ sein', { id: p.id }))
     if (w.stufe !== undefined) {
       if (![1, 2, 3].includes(w.stufe)) fehler.push(t('{id}: Wirkung hat eine ungültige Mangelstufe', { id: p.id }))
-      else if (!kannMangel(p)) fehler.push(t('{id}: Wirkung „Mangelstufe“ passt nicht zum Antworttyp', { id: p.id }))
+      else if (!stufeVorgebbar(p)) fehler.push(t('{id}: Wirkung „Mangelstufe“ passt nicht zum Antworttyp', { id: p.id }))
     }
     if (grenze) {
       if (p.typ !== 'messwert') fehler.push(t('{id}: Wirkung „Grenzwert“ gilt nur für Messwerte', { id: p.id }))
@@ -419,6 +442,7 @@ export function pruefePunkte(punkte: Punkt[], fuerFreigabe = false): string[] {
     if (vorher.has(p.id)) fehler.push(t('Doppelte Punkt-ID {id}', { id: p.id }))
     if (!(p.typ in PUNKT_TYPEN)) fehler.push(t('{id}: unbekannter Typ {typ}', { id: p.id, typ: p.typ }))
     if (p.typ === 'auswahl' && (p.optionen?.length ?? 0) < 2) fehler.push(t('{id}: Auswahl braucht mindestens 2 Optionen', { id: p.id }))
+    if (p.typ === 'anweisung' && !p.anweisung?.trim()) fehler.push(t('{id}: Arbeitsanweisung ohne Text', { id: p.id }))
     if (p.typ === 'messwert' && p.soll_min !== undefined && p.soll_max !== undefined && p.soll_min > p.soll_max) {
       fehler.push(t('{id}: Soll-Minimum ist größer als Soll-Maximum', { id: p.id }))
     }

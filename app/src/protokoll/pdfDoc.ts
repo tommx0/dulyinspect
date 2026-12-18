@@ -63,8 +63,19 @@ export const anlageName = (t: ProtokollAnlage) =>
 const lage = (t: ProtokollAnlage) =>
   [[t.anlage.gebaeude, t.anlage.etage, t.anlage.raum].filter(Boolean).join(' / '), t.anlage.lage].filter(Boolean).join(' · ') || '–'
 
+/** Zeichen eines Inhalts (ohne Bilder) */
+const textLaenge = (x: unknown): number => {
+  if (typeof x === 'string') return x.length
+  if (Array.isArray(x)) return x.reduce((n: number, y) => n + textLaenge(y), 0)
+  if (!x || typeof x !== 'object') return 0
+  const { text, stack, columns } = x as { text?: unknown; stack?: unknown; columns?: unknown }
+  return textLaenge(text) + textLaenge(stack) + textLaenge(columns)
+}
+/** pdfmake lässt einen unteilbaren Block, der höher als eine Seite ist, ersatzlos weg – langer Freitext muss umbrechen dürfen. */
+const passtAufSeite = (x: unknown) => textLaenge(x) <= 1000
+
 const tabelle = (koerper: TableCell[][], breiten: (string | number)[], kopf = true): Content => ({
-  table: { headerRows: kopf ? 1 : 0, widths: breiten, body: koerper, dontBreakRows: true },
+  table: { headerRows: kopf ? 1 : 0, widths: breiten, body: koerper, dontBreakRows: koerper.every((z) => z.every(passtAufSeite)) },
   layout: {
     hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => LINIE,
     paddingTop: () => 3, paddingBottom: () => 3,
@@ -126,6 +137,8 @@ export function antwortText(p: Punkt, a: ProtokollAnlage['antworten'][string] | 
   switch (p.typ) {
     case 'status':
       return { text: a.status === 'io' ? tIn(s, 'i.O.') : a.status === 'nio' ? tIn(s, 'n.i.O.') : '–', mangel: a.status === 'nio' }
+    case 'anweisung':
+      return { text: a.status === 'io' ? tIn(s, 'Erledigt ohne Mängel') : a.status === 'nio' ? tIn(s, 'Erledigt mit Mängeln') : '–', mangel: a.status === 'nio' }
     case 'messwert': {
       if (a.zahl == null) return { text: '–', mangel: false }
       const aus = (p.soll_min != null && a.zahl < p.soll_min) || (p.soll_max != null && a.zahl > p.soll_max)
@@ -225,7 +238,7 @@ function mangelBlock(m: ProtokollMangel, v: Fotoverzeichnis, zusatz?: string): C
       { text: m.beschreibung || '–' },
       bezug || fotos ? { text: [bezug, fotos && `${tIn(sp, 'siehe')} ${fotoText(fotos)} (${tIn(sp, 'Fotoanlage')})`].filter(Boolean).join(' · '), fontSize: 8, color: GRAU } : '',
     ],
-    margin: [0, 2, 0, 6], fontSize: 9, unbreakable: true,
+    margin: [0, 2, 0, 6], fontSize: 9, unbreakable: passtAufSeite(m.beschreibung),
   }
 }
 
@@ -376,7 +389,9 @@ export function einzelInhalt(d: ProtokollDaten, t: ProtokollAnlage, mitUnterschr
       const zuMangel = mangelFotos.get(p.id)
       zeilen.push([
         String(v.punktNr.get(p.id)),
-        { stack: [p.text, ...(a?.bemerkung ? [{ text: a.bemerkung, fontSize: 7.5, color: GRAU }] : []),
+        // Arbeitsanweisung: das eingetragene Ergebnis unter dem Titel (die Ergebnisspalte ist für Freitext zu schmal)
+        { stack: [p.text, ...(p.typ === 'anweisung' && a?.text?.trim() ? [{ text: a.text.trim(), fontSize: 8.5, margin: [0, 1, 0, 0] as [number, number, number, number] }] : []),
+          ...(a?.bemerkung ? [{ text: a.bemerkung, fontSize: 7.5, color: GRAU }] : []),
           ...(zuMangel ? [{ text: `${tIn(sp, 'Mangel')}: ${tIn(sp, 'siehe')} ${fotoText(zuMangel)}`, fontSize: 7.5, color: GRAU }] : [])] },
         p.typ === 'foto' && fotos && a?.status !== 'entfaellt'
           ? { text: `${tIn(sp, 'siehe')} ${fotoText(fotos)}` }

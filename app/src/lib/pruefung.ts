@@ -1,5 +1,5 @@
 // Fachregeln des Prüfablaufs (Spezifikation 4.1–4.3) als reine Funktionen.
-import { istSichtbar, mangelVorschlag, wirksam, type AntwortWert, type BedingungsWerte, type Punkt } from './checkliste'
+import { istMangel, istSichtbar, mangelVorschlag, wirksam, type AntwortWert, type BedingungsWerte, type Punkt } from './checkliste'
 import { t } from './sprache'
 
 export { mangelVorschlag, type AntwortWert }
@@ -20,7 +20,8 @@ export function istBeantwortet(punkt: Punkt, a: AntwortWert | undefined, anzahlF
   if (!a) return false
   if (a.status === 'entfaellt') return true
   switch (punkt.typ) {
-    case 'status': return !!a.status
+    case 'status':
+    case 'anweisung': return !!a.status
     case 'messwert': return a.zahl != null
     case 'ja_nein':
     case 'auswahl':
@@ -48,6 +49,9 @@ export function erlaubteErgebnisse(auto: Ampel): Ampel[] {
 export interface Pruefstand {
   fehlendePflicht: Punkt[]
   fehlendeFotos: Punkt[]
+  /** Arbeitsanweisungen „erledigt mit Mängeln“ ohne Text im Ergebnis bzw. ohne gewählte Mangelstufe */
+  fehlendeErgebnisse: Punkt[]
+  fehlendeStufen: Punkt[]
   offeneAltmaengel: string[]
   maengelOhneBeschreibung: string[]
 }
@@ -64,17 +68,23 @@ export function pruefstand(args: {
   const werte = bedingungsWerte(args.antworten)
   // Wirkungen (Pflicht, Mangelstufe, Grenzwerte) sind schon angewendet
   const sichtbar = args.punkte.filter((p) => istSichtbar(p, werte, args.punkte)).map((p) => wirksam(p, werte, args.punkte))
+  const mitMangel = sichtbar.filter((p) => p.typ === 'anweisung' && istMangel(p, args.antworten[p.id]))
+  const fehlendeErgebnisse = mitMangel.filter((p) => !args.antworten[p.id]?.text?.trim())
   return {
     fehlendePflicht: sichtbar.filter((p) => p.pflicht && !istBeantwortet(p, args.antworten[p.id], args.fotosJePunkt[p.id] ?? 0)),
-    fehlendeFotos: sichtbar.filter((p) => p.foto_bei_nok && mangelVorschlag(p, args.antworten[p.id]) !== null &&
+    fehlendeFotos: sichtbar.filter((p) => p.foto_bei_nok && istMangel(p, args.antworten[p.id]) &&
       !args.maengel.some((m) => m.punkt_id === p.id && m.fotos > 0)),
+    fehlendeErgebnisse,
+    // Der Mangel entsteht erst mit der gewählten Stufe
+    fehlendeStufen: mitMangel.filter((p) => !args.maengel.some((m) => m.punkt_id === p.id)),
     offeneAltmaengel: args.altmaengel.filter((id) => !args.altEntscheidungen[id]),
-    maengelOhneBeschreibung: args.maengel.filter((m) => !m.beschreibung.trim()).map((m) => m.id),
+    // Das Ergebnis einer Arbeitsanweisung ist zugleich die Beschreibung: nur einmal nennen
+    maengelOhneBeschreibung: args.maengel.filter((m) => !m.beschreibung.trim() && !fehlendeErgebnisse.some((p) => p.id === m.punkt_id)).map((m) => m.id),
   }
 }
 
 export function istVollstaendig(s: Pruefstand): boolean {
-  return s.fehlendePflicht.length + s.fehlendeFotos.length + s.offeneAltmaengel.length + s.maengelOhneBeschreibung.length === 0
+  return s.fehlendePflicht.length + s.fehlendeFotos.length + s.fehlendeErgebnisse.length + s.fehlendeStufen.length + s.offeneAltmaengel.length + s.maengelOhneBeschreibung.length === 0
 }
 
 /** Was dem Stand noch fehlt, als Sätze für die Liste unter dem Knopf (leer = vollständig). */
@@ -83,6 +93,8 @@ export function offeneGruende(s: Pruefstand): string[] {
   const ohne = s.maengelOhneBeschreibung.length
   return [
     ...s.fehlendePflicht.map((p) => t('Pflichtangabe fehlt: {punkt}', { punkt: p.text })),
+    ...s.fehlendeErgebnisse.map((p) => t('Ergebnis fehlt: {punkt}', { punkt: p.text })),
+    ...s.fehlendeStufen.map((p) => t('Mangelstufe wählen: {punkt}', { punkt: p.text })),
     ...s.fehlendeFotos.map((p) => t('Foto zum Mangel fehlt: {punkt}', { punkt: p.text })),
     ...(alt ? [alt === 1 ? t('1 früherer Mangel noch nicht bewertet') : t('{n} frühere Mängel noch nicht bewertet', { n: alt })] : []),
     ...(ohne ? [ohne === 1 ? t('Mangel ohne Beschreibung') : t('{n} Mängel ohne Beschreibung', { n: ohne })] : []),

@@ -601,7 +601,9 @@
           <tr><td>Messwert</td><td>Zahl mit Einheit und Soll-Bereich, z. B. Kraft in N oder erreichte Betriebsdauer in min</td></tr>
           <tr><td>Freitext</td><td>Bemerkungen</td></tr>
           <tr><td>📷 Foto</td><td>z. B. Übersichtsfoto der Anlage</td></tr>
+          <tr><td><span class="ui">Erledigt ohne Mängel</span> <span class="ui">Erledigt mit Mängeln</span> <span class="ui">entfällt</span></td><td><strong>Arbeitsanweisung</strong>: Im blauen Kasten steht, was zu tun ist. Nach der Arbeit wählen Sie die Antwort und tragen das Ergebnis ein.</td></tr>
         </table>
+        <p>Bei einer <strong>Arbeitsanweisung</strong> ist das <span class="ui">Ergebnis</span> ohne Mängel freiwillig. Mit Mängeln ist es Pflicht, und Sie wählen die <span class="ui">Mangelstufe</span> selbst; die App schlägt hier keine vor. Erst mit der Stufe entsteht der Mangel, danach können Sie Fotos dazu aufnehmen. Ihr Ergebnis ist zugleich die Beschreibung des Mangels, Sie tippen sie nur einmal. Gibt es mehrere Mängel, erfassen Sie die übrigen unter „Weitere Mängel“. Im Protokoll stehen Titel, Antwort und Ergebnis, der Text der Anweisung nicht.</p>
         <p>Manche Punkte erscheinen erst nach einer bestimmten Antwort. Die Kraftmessung am Drücker kommt zum Beispiel nur, wenn als Verschluss „EN 179 Drücker“ gewählt ist, der Probealarm zur Leitstelle nur bei einer aufgeschalteten Brandmeldeanlage.</p>
         <p>Jede Eingabe wird <strong>sofort gespeichert</strong>, es gibt keinen Speichern-Knopf. Sie können eine Anlage jederzeit verlassen und später weitermachen.</p>
       </div>
@@ -1009,7 +1011,7 @@
     <h3 id="checklisten">Checklisten bearbeiten</h3>
     <p>Unter <span class="ui">Checklisten</span> sehen Sie alle Checklisten mit Status, Anzahl der Prüfpunkte und den Typen und Prüfarten, die sie verwenden. <span class="ui">Beispiele importieren</span> legt Muster-Checklisten samt passender Anlagentypen als <strong>Entwurf</strong> an, und zwar für die eingeschalteten Anlagenarten (siehe <a href="#arten">Kapitel 7</a>). Vorher bestätigen Sie einen Hinweis: Die Muster zeigen nur, wie Checklisten aufgebaut sind und funktionieren. Sie sind keine rechts- oder normkonformen Prüfprotokolle. Checklisten darf nur eine sachkundige bzw. befähigte Person erstellen und freigeben; die Verantwortung für Inhalt und Richtigkeit tragen die Person, die eine Checkliste erstellt, und die Person, die sie freigibt. <span class="ui">+ Checkliste</span> beginnt eine leere Liste.</p>
     <figure class="breit"><img src="bilder/checklisten.jpg" alt="Liste der Checklisten mit Freigabestatus"><figcaption>Checklisten</figcaption></figure>
-    <h4>Versionen: Entwurf → freigegeben → archiviert</h4>
+    <h4>Versionen: Entwurf → freigegeben → archiviert oder ungültig</h4>
     <ul>
       <li>Bearbeiten lässt sich nur ein <strong>Entwurf</strong>. Änderungen sichern Sie mit <span class="ui">Speichern</span>. <span class="ui">Vorschau</span> zeigt die Liste so, wie Prüfer sie sehen, inklusive Bedingungen.</li>
       <li><span class="ui">Ablaufplan</span> zeigt die Checkliste als Schaltplan: Der Prüfablauf läuft als <strong>Hauptlinie</strong> von oben nach unten, in der Reihenfolge, in der Prüfer die Punkte sehen. Punkte mit Bedingung hängen an einem <strong>Abzweig</strong> nach rechts. Vor dem Abzweig sitzt ein <strong>Gatter</strong>, das nur durchlässt, wenn die Bedingung zutrifft; danach kehrt die Linie in die Hauptlinie zurück. Der abgefragte Punkt (z. B. „Anzahl Türflügel“) liegt nicht im Ablauf, sondern ist nur eine farbige, gestrichelte <em>Steuerleitung</em> in das Gatter (grün: Ja, i.O., im Soll; orange: Nein, n.i.O., außerhalb Soll). Mehrere Bedingungen erscheinen als <strong>UND</strong>- oder <strong>ODER</strong>-Gatter mit einem Eingang je Abfrage. Folgen mehrere Punkte mit gleicher Bedingung aufeinander, teilen sie sich ein Gatter. <strong>Wirkungen</strong> sitzen als orange Gatter („⚡ WENN … → Pflicht“) rechts am Punkt. Fahren Sie über einen Punkt oder ein Gatter, um die Verbindungen hervorzuheben; ein Klick auf einen Punkt öffnet ihn zum Bearbeiten. Punkte, die nie angezeigt werden können, sind rot gestrichelt.</li>
@@ -1019,6 +1021,26 @@
       <li>Für Änderungen an einer freigegebenen Liste wählen Sie <span class="ui">Neue Version bearbeiten</span>. Ein ungewollter Entwurf lässt sich mit <span class="ui">Entwurf verwerfen</span> löschen.</li>
       <li>Ohne freigegebene Version kann mit dieser Prüfart nicht geprüft werden. Der Prüfer erhält dann einen Hinweis.</li>
     </ul>
+    <h4 id="checkliste-ungueltig">Checkliste löschen oder für ungültig erklären</h4>
+    <ul>
+      <li><strong>Noch nie freigegeben:</strong> Eine solche Checkliste können Sie <span class="ui">Löschen</span>. Ist sie schon einer Prüfart zugeordnet, nennt die Rückfrage diese und löst die Zuordnung. Das Löschen ist endgültig.</li>
+      <li><strong>Schon einmal freigegeben:</strong> Sie bleibt erhalten, denn Prüfungen verweisen auf sie. Stellen Sie einen Fehler fest, wählen Sie <span class="ui">Für ungültig erklären</span>. Das Fenster zeigt, welche Anlagentypen betroffen sind und wie viele Prüfungen gerade laufen, und verlangt einen <strong>Grund</strong>. Den Grund sehen auch die Prüfer.</li>
+      <li>Mit einer ungültigen Checkliste <strong>beginnen keine neuen Prüfungen</strong>. Das gilt auch für eine Wartung, die die Checkliste einer Inspektion mit abfragt. Laufende Prüfungen können noch fertig werden und zeigen einen roten Hinweis. Fälligkeiten laufen weiter, abgeschlossene Prüfungen und Protokolle bleiben unverändert.</li>
+      <li>„Ungültig“ lässt sich <strong>nicht zurücknehmen</strong>. Wählen Sie <span class="ui">Neue Version bearbeiten</span>, beheben Sie den Fehler und geben Sie die neue Version frei. Erst dann kann wieder geprüft werden.</li>
+      <li>Ein Gerät ohne Netz erfährt davon erst, wenn es wieder verbunden ist. Eine in dieser Zeit begonnene Prüfung wird angenommen und trägt den Hinweis, dass sie mit einer schon ungültigen Checkliste begonnen wurde. Entscheiden Sie dann, ob sie wiederholt werden muss.</li>
+      <li>Löschen und Ungültigerklären stehen mit Name, Uhrzeit und Grund in den <a href="#logdateien">Logdateien</a>.</li>
+    </ul>
+    <h4 id="checkliste-austausch">Checklisten exportieren und importieren</h4>
+    <ul>
+      <li><span class="ui">Exportieren</span> an einer Checkliste speichert sie als JSON-Datei, <span class="ui">Alle exportieren</span> alle zusammen. Aus der Liste kommt die freigegebene Version in die Datei, sonst der Entwurf; im Editor die angezeigte Version. Unter <span class="ui">Anlagentypen</span> exportieren Sie Typen mit ihren Prüfarten und den Checklisten dazu. Für ungültig erklärte Checklisten werden nicht exportiert, die App nennt sie.</li>
+      <li><span class="ui">Importieren</span> liest eine solche Datei ein, auch aus einer anderen Instanz der App. Zuerst sehen Sie, was mit jeder Checkliste geschieht. Gibt es schon eine mit gleichem Namen und anderem Inhalt, wählen Sie: <em>als neue Version</em>, <em>als Kopie unter anderem Namen</em> oder <em>nicht importieren</em>.</li>
+      <li>Importiert wird immer als <strong>Entwurf</strong>. Prüfen Sie den Inhalt fachlich und geben Sie ihn dann frei.</li>
+      <li>Export und Import stehen mit Dateiname und Checklisten in den <a href="#logdateien">Logdateien</a>.</li>
+    </ul>
+    <div class="box">
+      <strong>Arbeitsanweisungen und ältere App-Versionen</strong>
+      Geräte mit einer App vor Version 2.97.0 kennen den Antworttyp „Arbeitsanweisung“ nicht. Geben Sie eine Checkliste damit erst frei, wenn alle Geräte die neue Version geladen haben (App schließen und mit Netz neu öffnen).
+    </div>
     <figure class="breit"><img src="bilder/checkliste-editor.jpg" alt="Checklisten-Editor mit Version, Vorschau, Speichern und Freigeben"><figcaption>Checkliste bearbeiten</figcaption></figure>
     <div class="mit-bild">
       <div>
@@ -1027,11 +1049,12 @@
         <p><strong>Abschnitte:</strong> Mit <span class="ui">Abschnitte</span> oben rechts legen Sie die Abschnitte der Checkliste vorab an, benennen sie um, sortieren sie (▲▼) oder löschen sie. Beim Löschen eines Abschnitts mit Prüfpunkten wählen Sie, ob die Punkte in einen anderen Abschnitt wandern oder mitgelöscht werden. Noch leere Abschnitte erscheinen im Editor mit <span class="ui">+ Punkt</span>, der Prüfer sieht sie nicht.</p>
         <p><strong>Verzweigungen:</strong> Unter jedem Ja/Nein- und Auswahl-Punkt stehen farbige Zweige („wenn Ja“, „wenn Nein“ …). Ziehen Sie einen Punkt in einen Zweig, erscheint er für Prüfer nur bei dieser Antwort; mit <span class="ui">+ Unterpunkt</span> legen Sie ihn direkt dort an, <span class="ui">Zweige</span> zeigt auch leere Zweige. Zweige gibt es bei Ja/Nein („wenn Ja / Nein“), Auswahl (je Option), i.O./n.i.O. (je Ergebnis) und Messwerten („außerhalb Soll“ / „im Soll“); Gruppen aus mehreren Bedingungen erscheinen in einem grauen Zweig. Zieht man den Punkt wieder heraus, entfällt die Bedingung.</p>
         <ul>
-          <li><strong>Prüfpunkt</strong> (Text), <strong>Abschnitt</strong> (Auswahl aus den angelegten Abschnitten, über „+ Neuer Abschnitt …“ auch ein neuer) und <strong>Antworttyp</strong>: i.O./n.i.O./entfällt, Messwert, Ja/Nein, Auswahl, Freitext, Foto</li>
+          <li><strong>Prüfpunkt</strong> (Text), <strong>Abschnitt</strong> (Auswahl aus den angelegten Abschnitten, über „+ Neuer Abschnitt …“ auch ein neuer) und <strong>Antworttyp</strong>: i.O./n.i.O./entfällt, Messwert, Ja/Nein, Auswahl, Freitext, Foto, Arbeitsanweisung</li>
           <li><strong>Messwert</strong>: Einheit sowie Soll min und Soll max. Werte außerhalb erzeugen einen Mangel.</li>
           <li><strong>Ja/Nein</strong>: Welche Antwort ist in Ordnung? „–“ bedeutet reine Information ohne Mangel.</li>
           <li><strong>Auswahl</strong>: Optionen, jeweils mit „ist Mangel“ und Stufe</li>
-          <li><strong>Vorgeschlagene Mangelstufe</strong>, <strong>Pflichtangabe</strong>, <strong>Foto bei Mangel Pflicht</strong></li>
+          <li><strong>Arbeitsanweisung</strong>: Der Prüfpunkt ist der kurze Titel, z. B. „Filter wechseln“. Im Feld darunter beschreiben Sie, was zu tun ist, auch mehrzeilig mit einem Schritt je Zeile. Der Prüfer antwortet „Erledigt ohne Mängel“ oder „Erledigt mit Mängeln“, trägt das Ergebnis als Freitext ein und wählt die Mangelstufe selbst. Eine vorgeschlagene Stufe gibt es deshalb nicht.</li>
+          <li><strong>Vorgeschlagene Mangelstufe</strong> (nicht bei Arbeitsanweisungen), <strong>Pflichtangabe</strong>, <strong>Foto bei Mangel Pflicht</strong></li>
           <li><strong>Hinweis / Normbezug</strong>: Er erscheint klein unter dem Punkt.</li>
           <li><strong>Bedingung</strong>: Der Punkt erscheint nur, wenn ein vorheriger Punkt eine bestimmte Antwort hat. Mit <span class="ui">+ Bedingung</span> wählen Sie den Punkt und den Vergleich: bei Ja/Nein, Auswahl und i.O./n.i.O. „ist“, „ist nicht“ oder „ist eines von“; bei Messwerten „kleiner als“, „größer als“, „zwischen“, „außerhalb Soll“ oder „im Soll“; bei Ja/Nein und Auswahl außerdem „ergibt Mangel“. Mehrere Bedingungen verknüpfen Sie mit <strong>UND</strong> (alle müssen zutreffen) oder <strong>ODER</strong> (mindestens eine). Beispiel: Ein Foto-Punkt „Schaden dokumentieren“ erscheint nur bei n.i.O. oder wenn die Schließkraft außerhalb Soll liegt.</li>
           <li><strong>Wirkungen</strong>: Der Punkt bleibt sichtbar, aber unter einer Bedingung gelten strengere oder andere Regeln. Mit <span class="ui">+ Wirkung</span> wählen Sie wie bei der Bedingung den Punkt und den Vergleich und legen fest, was dann gilt: <em>wird Pflichtangabe</em>, <em>Mangelstufe mindestens</em> 1 bis 3 (ein Mangel bekommt mindestens diese Stufe, nie weniger) oder bei Messwerten ein <em>anderer Soll-Bereich</em>. Beispiel: Die Schließkraft hat grundsätzlich 150 N als Grenze; bei Betriebsart „Low-Energy“ gelten 67 N, und ein Mangel hat mindestens Stufe 3. Mehrere Wirkungen wirken zusammen. Die Prüfung, die Mängel und das Prüfprotokoll verwenden den jeweils geltenden Soll-Bereich.</li>

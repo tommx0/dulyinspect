@@ -455,13 +455,13 @@ isOneToOne: false
                   ]
                 },"checkliste_version": {
                   Row: {
-                    "abschnitte": NonNullable<Json>,"checkliste_id": string,"erstellt_am": string,"erstellt_von": string | null,"freigegeben_am": string | null,"freigegeben_von": string | null,"geaendert_am": string,"id": string,"punkte": NonNullable<Json>,"status": Database["public"]['Enums']["version_status"],"version": number
+                    "abschnitte": NonNullable<Json>,"checkliste_id": string,"erstellt_am": string,"erstellt_von": string | null,"freigegeben_am": string | null,"freigegeben_von": string | null,"geaendert_am": string,"id": string,"punkte": NonNullable<Json>,"status": Database["public"]['Enums']["version_status"],"ungueltig_am": string | null,"ungueltig_grund": string | null,"ungueltig_von": string | null,"version": number
                   }
                   Insert: {
-                    "abschnitte"?: NonNullable<Json>,"checkliste_id": string,"erstellt_am"?: string,"erstellt_von"?: string | null,"freigegeben_am"?: string | null,"freigegeben_von"?: string | null,"geaendert_am"?: string,"id"?: string,"punkte"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["version_status"],"version": number
+                    "abschnitte"?: NonNullable<Json>,"checkliste_id": string,"erstellt_am"?: string,"erstellt_von"?: string | null,"freigegeben_am"?: string | null,"freigegeben_von"?: string | null,"geaendert_am"?: string,"id"?: string,"punkte"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["version_status"],"ungueltig_am"?: string | null,"ungueltig_grund"?: string | null,"ungueltig_von"?: string | null,"version": number
                   }
                   Update: {
-                    "abschnitte"?: NonNullable<Json>,"checkliste_id"?: string,"erstellt_am"?: string,"erstellt_von"?: string | null,"freigegeben_am"?: string | null,"freigegeben_von"?: string | null,"geaendert_am"?: string,"id"?: string,"punkte"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["version_status"],"version"?: number
+                    "abschnitte"?: NonNullable<Json>,"checkliste_id"?: string,"erstellt_am"?: string,"erstellt_von"?: string | null,"freigegeben_am"?: string | null,"freigegeben_von"?: string | null,"geaendert_am"?: string,"id"?: string,"punkte"?: NonNullable<Json>,"status"?: Database["public"]['Enums']["version_status"],"ungueltig_am"?: string | null,"ungueltig_grund"?: string | null,"ungueltig_von"?: string | null,"version"?: number
                   }
                   Relationships: [
                     {
@@ -479,6 +479,12 @@ isOneToOne: false
     },{
       foreignKeyName: "checkliste_version_freigegeben_von_fkey"
       columns: ["freigegeben_von"]
+isOneToOne: false
+      referencedRelation: "benutzer"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checkliste_version_ungueltig_von_fkey"
+      columns: ["ungueltig_von"]
 isOneToOne: false
       referencedRelation: "benutzer"
       referencedColumns: ["id"]
@@ -978,14 +984,26 @@ isOneToOne: false
 "checkliste_bedingung_pruefen":
 { Args: { "p_bedingung": Json,"p_id": string,"p_tiefe"?: number,"p_vorher": Json }; Returns: (string)[]
                            },
+"checkliste_gueltig_pruefen":
+{ Args: { "p_pruefart_id": string,"p_version_id": string }; Returns: undefined
+                           },
+"checkliste_loeschen":
+{ Args: { "p_checkliste_id": string }; Returns: undefined
+                           },
 "checkliste_neuer_entwurf":
 { Args: { "p_checkliste_id": string }; Returns: string
                            },
 "checkliste_punkte_pruefen":
 { Args: { "p_punkte": Json }; Returns: (string)[]
                            },
+"checkliste_ungueltig_grund":
+{ Args: { "p_checkliste_id": string }; Returns: string
+                           },
 "checkliste_version_freigeben":
 { Args: { "p_version_id": string }; Returns: undefined
+                           },
+"checkliste_version_ungueltig":
+{ Args: { "p_grund": string,"p_version_id": string }; Returns: undefined
                            },
 "checkliste_wirkungen_pruefen":
 { Args: { "p_punkt": Json,"p_vorher": Json }; Returns: (string)[]
@@ -1440,7 +1458,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "ampel": "gruen"|"gelb"|"rot","anlage_status": "aktiv"|"stillgelegt","antwort_status": "io"|"nio"|"entfaellt","erfassung": "scan"|"manuell","foto_bezug": "anlage"|"antwort"|"mangel","mangel_status": "offen"|"behoben"|"nachgeprueft"|"verworfen","protokoll_art": "sammel"|"einzel","pruefung_status": "in_pruefung"|"geprueft"|"nicht_geprueft"|"duplikat","rolle": "admin"|"pruefer"|"planer","session_status": "offen"|"abgeschlossen","tuer_kategorie": "fluchttuer"|"automatiktuer"|"sonstige","version_status": "entwurf"|"freigegeben"|"archiviert"
+            "ampel": "gruen"|"gelb"|"rot","anlage_status": "aktiv"|"stillgelegt","antwort_status": "io"|"nio"|"entfaellt","erfassung": "scan"|"manuell","foto_bezug": "anlage"|"antwort"|"mangel","mangel_status": "offen"|"behoben"|"nachgeprueft"|"verworfen","protokoll_art": "sammel"|"einzel","pruefung_status": "in_pruefung"|"geprueft"|"nicht_geprueft"|"duplikat","rolle": "admin"|"pruefer"|"planer","session_status": "offen"|"abgeschlossen","tuer_kategorie": "fluchttuer"|"automatiktuer"|"sonstige","version_status": "entwurf"|"freigegeben"|"archiviert"|"ungueltig"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1560,7 +1578,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "ampel": ["gruen", "gelb", "rot"],"anlage_status": ["aktiv", "stillgelegt"],"antwort_status": ["io", "nio", "entfaellt"],"erfassung": ["scan", "manuell"],"foto_bezug": ["anlage", "antwort", "mangel"],"mangel_status": ["offen", "behoben", "nachgeprueft", "verworfen"],"protokoll_art": ["sammel", "einzel"],"pruefung_status": ["in_pruefung", "geprueft", "nicht_geprueft", "duplikat"],"rolle": ["admin", "pruefer", "planer"],"session_status": ["offen", "abgeschlossen"],"tuer_kategorie": ["fluchttuer", "automatiktuer", "sonstige"],"version_status": ["entwurf", "freigegeben", "archiviert"]
+            "ampel": ["gruen", "gelb", "rot"],"anlage_status": ["aktiv", "stillgelegt"],"antwort_status": ["io", "nio", "entfaellt"],"erfassung": ["scan", "manuell"],"foto_bezug": ["anlage", "antwort", "mangel"],"mangel_status": ["offen", "behoben", "nachgeprueft", "verworfen"],"protokoll_art": ["sammel", "einzel"],"pruefung_status": ["in_pruefung", "geprueft", "nicht_geprueft", "duplikat"],"rolle": ["admin", "pruefer", "planer"],"session_status": ["offen", "abgeschlossen"],"tuer_kategorie": ["fluchttuer", "automatiktuer", "sonstige"],"version_status": ["entwurf", "freigegeben", "archiviert", "ungueltig"]
           }
         }
 } as const

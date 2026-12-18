@@ -7,7 +7,7 @@ import { seitenweise } from '../lib/seitenweise'
 import { instanzPruefen } from '../lib/verschluesselung/schluessel'
 import { entschluesseln } from '../lib/verschluesselung'
 import { istTueranlage, tueranlageName } from '../lib/tueranlage'
-import { db, metaLesen, metaSchreiben, type Mitpruefer, type Pruefung } from './db'
+import { db, metaLesen, metaSchreiben, type Mitpruefer, type Pruefung, type Version } from './db'
 import { kundendatenLoeschungPruefen } from './kundendatenGeloescht'
 import { begriff } from '../lib/begriffe'
 import { t } from '../lib/sprache'
@@ -38,7 +38,8 @@ export async function objektHerunterladen(objektId: string) {
     seitenweise<Zeile<'anlage'>>((von, bis) => supabase.from('anlage').select('*').eq('objekt_id', objektId).order('id').range(von, bis)),
     supabase.from('anlagentyp').select('*').then(pruefe),
     supabase.from('pruefart').select('*').then(pruefe),
-    supabase.from('checkliste_version').select('*').eq('status', 'freigegeben').then(pruefe),
+    // Freigegebene und für ungültig erklärte (mit Grund). Über „neq“, damit es auch vor dem Datenbank-Update geht
+    supabase.from('checkliste_version').select('*').neq('status', 'entwurf').neq('status', 'archiviert').then(pruefe),
     supabase.from('benutzer').select('id, name, email, sachkunde_hinweis').then(pruefe),
     seitenweise<{ id: string }>((von, bis) => supabase.from('etikett').select('id').is('anlage_id', null).order('id').range(von, bis)),
   ])
@@ -64,8 +65,7 @@ export async function objektHerunterladen(objektId: string) {
     // Prüfarten vollständig ersetzen (gelöschte sollen auf dem Gerät nicht mehr angeboten werden)
     await db.pruefarten.clear()
     await db.pruefarten.bulkPut(pruefarten)
-    // Versionen: freigegebene ersetzen (archivierte bleiben für laufende Prüfungen lokal erhalten)
-    await db.versionen.bulkPut(versionen)
+    await versionenUebernehmen(versionen)
     await db.benutzer.bulkPut(benutzer)
     await db.freieEtiketten.clear()
     await db.freieEtiketten.bulkPut(etiketten)
@@ -76,6 +76,49 @@ export async function objektHerunterladen(objektId: string) {
     await db.gruppen.bulkPut(gruppen)
   })
   await metaSchreiben(`objekt:${objektId}`, Date.now())
+}
+
+/**
+ * Geltende Versionen (freigegeben, ungültig) vom Server übernehmen; mit `checklisten` nur für diese, sonst für alle.
+ * Eine auf dem Gerät noch „freigegebene“ Version, die der Server nicht mehr so führt, ist inzwischen durch eine neue ersetzt:
+ * sie gilt auch hier als archiviert, sonst begänne das Gerät weiter Prüfungen mit ihr. Ihre Punkte bleiben für laufende Prüfungen.
+ */
+async function versionenUebernehmen(versionen: Version[], checklisten?: Set<string>) {
+  const aufServer = new Set(versionen.map((v) => v.id))
+  await db.versionen.filter((v) => v.status === 'freigegeben' && !aufServer.has(v.id) && (!checklisten || checklisten.has(v.checkliste_id)))
+    .modify({ status: 'archiviert' })
+  await db.versionen.bulkPut(versionen)
+}
+
+/**
+ * Prüfarten eines Anlagentyps und ihre Checklisten auf den Stand des Servers bringen – vor dem Beginn einer Prüfung und beim
+ * Öffnen einer laufenden, weil das Objekt-Paket auf dem Gerät älter sein kann als die letzte Freigabe.
+ * Lädt die Punkte nur von Versionen, die auf dem Gerät fehlen oder sich geändert haben.
+ */
+export async function pruefgrundlageAktualisieren(anlagentypId: string) {
+  await instanzPruefen()
+  const pruefarten = pruefe(await supabase.from('pruefart').select('*').eq('anlagentyp_id', anlagentypId))
+  const checklisten = [...new Set(pruefarten.flatMap((p) => (p.checkliste_id ? [p.checkliste_id] : [])))]
+  const stand = checklisten.length ? pruefe(await supabase.from('checkliste_version').select('id, status, geaendert_am')
+    .in('checkliste_id', checklisten).neq('status', 'entwurf').neq('status', 'archiviert')) : []
+  const lokal = (await db.versionen.bulkGet(stand.map((v) => v.id))).filter((v) => v !== undefined)
+  const unveraendert = lokal.filter((v) => stand.some((s) => s.id === v.id && s.status === v.status && s.geaendert_am === v.geaendert_am))
+  const holen = stand.filter((s) => !unveraendert.some((v) => v.id === s.id)).map((s) => s.id)
+  const neu = holen.length ? pruefe(await supabase.from('checkliste_version').select('*').in('id', holen)) : []
+  await db.transaction('rw', [db.pruefarten, db.versionen], async () => {
+    const aufServer = new Set(pruefarten.map((p) => p.id))
+    await db.pruefarten.where('anlagentyp_id').equals(anlagentypId).filter((p) => !aufServer.has(p.id)).delete()
+    await db.pruefarten.bulkPut(pruefarten)
+    await versionenUebernehmen([...unveraendert, ...neu], new Set(checklisten))
+  })
+}
+
+/** Stand der Versionen einer Prüfung nachsehen (inzwischen archiviert oder für ungültig erklärt) – die Punkte sind unveränderlich. */
+export async function versionsStandAktualisieren(ids: string[]) {
+  if (!ids.length) return
+  await instanzPruefen()
+  const stand = pruefe(await supabase.from('checkliste_version').select('id, status, ungueltig_am, ungueltig_von, ungueltig_grund, geaendert_am').in('id', ids))
+  await db.transaction('rw', db.versionen, async () => { for (const v of stand) await db.versionen.update(v.id, v) })
 }
 
 /** Eigene Mitprüfer-Daten einer Prüfung entfernen, die ich nicht mehr bearbeiten darf (nur wenn sie schon beim Server sind). */

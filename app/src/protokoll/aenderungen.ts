@@ -52,6 +52,10 @@ function antwortWert(k: AenderungKontext, a: Datensatz): string {
   if (!a) return '–'
   const p = k.punkte.find((x) => x.id === a.punkt_id)
   if (a.status === 'entfaellt') return tIn(s, 'entfällt')
+  if (p?.typ === 'anweisung') {
+    const stand = a.status === 'io' ? tIn(s, 'Erledigt ohne Mängel') : a.status === 'nio' ? tIn(s, 'Erledigt mit Mängeln') : '–'
+    return a.text ? `${stand} ${zitat(a.text)}` : stand
+  }
   if (a.zahl != null) return `${zahl(Number(a.zahl))}${p?.einheit ? ` ${p.einheit}` : ''}`
   if (a.text != null && a.text !== '') return p?.typ === 'ja_nein' ? (a.text === 'ja' ? tIn(s, 'Ja') : tIn(s, 'Nein')) : String(a.text)
   if (a.status === 'io') return tIn(s, 'i.O.')

@@ -293,6 +293,7 @@ function PunktZeile({ k, abschnitt, wurzel, gesperrt, erster, letzter }: {
         <span className="w-6 shrink-0 pt-0.5 text-right text-sm text-slate-400">{c.nummer.get(p)}</span>
         <div className="min-w-0 flex-1 pl-1">
           <div>{p.text}</div>
+          {p.anweisung && <div className="line-clamp-3 text-sm whitespace-pre-line text-slate-500">{p.anweisung}</div>}
           <div className="mt-1 flex flex-wrap gap-1 text-xs">
             <Badge>{PUNKT_TYPEN[p.typ]}{p.typ === 'messwert' && ` ${p.soll_min ?? ''}–${p.soll_max ?? ''} ${p.einheit ?? ''}`}</Badge>
             {p.pflicht && <Badge farbe="blau">{t('Pflicht')}</Badge>}

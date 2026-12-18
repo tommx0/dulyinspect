@@ -13,6 +13,7 @@ import { PROTOKOLL } from './protokoll'
 import { SERVER } from './server'
 import { EINHEITLICH } from './einheitlich'
 import { BAUM } from './baum'
+import { CHECKLISTEN } from './checklisten'
 
 export const EN: Record<string, string> = {
   ...ALLGEMEIN,
@@ -26,5 +27,6 @@ export const EN: Record<string, string> = {
   ...PROTOKOLL,
   ...SERVER,
   ...BAUM,
+  ...CHECKLISTEN,
   ...EINHEITLICH,
 }

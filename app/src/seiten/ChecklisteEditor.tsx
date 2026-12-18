@@ -4,8 +4,11 @@ import { useNavigate, useParams } from 'react-router'
 import { bestaetigen, bestaetigenMitHaekchen, hinweisen } from '../components/Bestaetigung'
 import { AbschnitteVerwalten } from '../components/AbschnitteVerwalten'
 import { Ablaufplan } from '../components/Ablaufplan'
+import { Anweisung } from '../components/Anweisung'
 import { ChecklisteBaum } from '../components/ChecklisteBaum'
 import { ChecklisteKopieren } from '../components/ChecklisteKopieren'
+import { checklisteLoeschenNachRueckfrage } from '../components/checklisteLoeschen'
+import { ChecklisteUngueltig } from '../components/ChecklisteUngueltig'
 import { Formular } from '../components/Formular'
 import { PunktDialogInhalt } from '../components/PunktDialog'
 import { Pfadanalyse } from '../components/Pfadanalyse'
@@ -13,10 +16,11 @@ import { Badge, datum, Dialog, Fehler, Laden, Seite } from '../components/ui'
 import { VersionsVergleich } from '../components/VersionsVergleich'
 import { ExportKnopf } from '../components/VorlagenAustausch'
 import {
-  abhaengigeVon, aktiveWirkungen, istSichtbar, nachAbschnitt, ohneBezugAuf, pruefePunkte, wirkungFolgen, wirksam, zweigBedingung,
+  abhaengigeVon, aktiveWirkungen, erlaubteWerte, istSichtbar, nachAbschnitt, ohneBezugAuf, pruefePunkte, wertText, wirkungFolgen, wirksam, zweigBedingung,
   type AntwortWert, type Punkt,
 } from '../lib/checkliste'
 import { analysiere } from '../lib/checklisteAnalyse'
+import { geltendeVersion, nieFreigegeben } from '../lib/checklisteStatus'
 import { abschnittsListe, normalisiere, type Stand } from '../lib/checklisteBaum'
 import { diffZusammenfassung, versionsDiff } from '../lib/versionsDiff'
 import { fehlertext, supabase, type Aenderung, type Zeile } from '../lib/supabase'
@@ -35,7 +39,7 @@ type Version = Zeile<'checkliste_version'>
 const VERLAUF_MAX = 50
 const ANSICHTEN = [['bearbeiten', t('Punkte')], ['ablauf', t('Ablaufplan')], ['aenderungen', t('Änderungen')], ['vorschau', t('Vorschau')]] as const
 /** Status einer Version (Wert in der Datenbank) für die Anzeige */
-const statusText = (s: string) => ({ entwurf: t('entwurf'), freigegeben: t('freigegeben'), archiviert: t('archiviert') } as Record<string, string>)[s] ?? s
+const statusText = (s: string) => ({ entwurf: t('entwurf'), freigegeben: t('freigegeben'), archiviert: t('archiviert'), ungueltig: t('ungültig') } as Record<string, string>)[s] ?? s
 
 export default function ChecklisteEditor() {
   const { id = '' } = useParams()
@@ -54,6 +58,7 @@ export default function ChecklisteEditor() {
   const [kopfDialog, setKopfDialog] = useState(false)
   const [abschnitteOffen, setAbschnitteOffen] = useState(false)
   const [kopieOffen, setKopieOffen] = useState(false)
+  const [ungueltigOffen, setUngueltigOffen] = useState(false)
   const [fehler, setFehler] = useState('')
   const [meldung, setMeldung] = useState('')
   const [laeuft, setLaeuft] = useState(false)
@@ -66,6 +71,7 @@ export default function ChecklisteEditor() {
   const version: Version | undefined = liste.find((v) => v.id === versionId)
     ?? liste.find((v) => v.status === 'entwurf') ?? liste.find((v) => v.status === 'freigegeben') ?? liste[0]
   const editierbar = version?.status === 'entwurf'
+  const geltend = geltendeVersion(liste)
   const ansichtJetzt = ansicht === 'aenderungen' && liste.length < 2 ? 'bearbeiten' : ansicht
   const { punkte, abschnitte } = stand
 
@@ -214,8 +220,18 @@ export default function ChecklisteEditor() {
     versionen.neuLaden()
   }
 
+  const allesLoeschen = async () => {
+    setFehler('')
+    try {
+      if (!await checklisteLoeschenNachRueckfrage({ id, name: kopfDaten.name })) return
+      setGeaendert(false)
+      navigate('/checklisten')
+    } catch (e) { setFehler(fehlertext(e)) }
+  }
+
   const statusBadge = (v: Version) =>
-    v.status === 'freigegeben' ? <Badge farbe="gruen">{t('freigegeben')}</Badge> : v.status === 'entwurf' ? <Badge farbe="blau">{t('Entwurf')}</Badge> : <Badge>{t('archiviert')}</Badge>
+    v.status === 'freigegeben' ? <Badge farbe="gruen">{t('freigegeben')}</Badge> : v.status === 'entwurf' ? <Badge farbe="blau">{t('Entwurf')}</Badge>
+      : v.status === 'ungueltig' ? <Badge farbe="rot">{t('ungültig')}</Badge> : <Badge>{t('archiviert')}</Badge>
 
   return (
     <Seite
@@ -269,13 +285,21 @@ export default function ChecklisteEditor() {
               <button className="btn-sekundaer" onClick={speichern} disabled={!geaendert || laeuft}>{t('Speichern')}</button>
               <button className="btn-primaer" onClick={freigeben} disabled={laeuft || strukturFehler.length + freigabeFehler.length > 0}>{t('Freigeben')}</button>
               {(version?.version ?? 1) > 1 && <button className="btn-sekundaer text-red-700" onClick={verwerfen}>{t('Entwurf verwerfen')}</button>}
+              {nieFreigegeben(liste) && <button className="btn-sekundaer text-red-700" onClick={() => void allesLoeschen()}>{t('Checkliste löschen')}</button>}
             </>
           ) : !liste.some((v) => v.status === 'entwurf') && (
             <button className="btn-primaer" onClick={neuerEntwurf}>{t('Neue Version bearbeiten')}</button>
           )}
+          {version?.status === 'freigegeben' && <button className="btn-sekundaer text-red-700" onClick={() => setUngueltigOffen(true)}>{t('Für ungültig erklären')}</button>}
         </div>
       </div>
 
+      {geltend?.status === 'ungueltig' && (
+        <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900" data-ungueltig>
+          <p className="font-medium">{t('Version {version} ist seit {datum} ungültig. Grund: {grund}', { version: geltend.version, datum: datum(geltend.ungueltig_am), grund: geltend.ungueltig_grund ?? '–' })}</p>
+          <p>{t('Mit dieser Checkliste beginnen keine neuen Prüfungen, bis eine neue Version freigegeben ist.')}</p>
+        </div>
+      )}
       {meldung && (
         <div className={`rounded-md border p-3 text-sm ${demo ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-green-200 bg-green-50 text-green-800'}`}>
           {meldung}
@@ -349,8 +373,15 @@ export default function ChecklisteEditor() {
         {abschnitteOffen && <AbschnitteVerwalten stand={stand} onAendern={aendern} onFertig={() => setAbschnitteOffen(false)} />}
       </Dialog>
 
-      <ChecklisteKopieren quelle={kopieOffen ? { id, name: kopfDaten.name, versionId: version?.id } : null}
+      <ChecklisteKopieren quelle={kopieOffen ? { id, name: kopfDaten.name, versionId: version?.id, ungueltig: version?.status === 'ungueltig' } : null}
         onSchliessen={() => setKopieOffen(false)} onFertig={(neueId) => { setKopieOffen(false); setVersionId(undefined); navigate(`/checklisten/${neueId}`) }} />
+
+      <ChecklisteUngueltig ziel={ungueltigOffen && version ? { id, name: kopfDaten.name, version } : null} onSchliessen={() => setUngueltigOffen(false)}
+        onFertig={() => {
+          setUngueltigOffen(false)
+          setMeldung(demo ? tMeldung(SIMULATION_TEXT) : '')
+          versionen.neuLaden()
+        }} />
 
       <Dialog offen={kopfDialog} titel={t('Checkliste')} onSchliessen={() => setKopfDialog(false)}>
         <Formular
@@ -418,6 +449,17 @@ function Vorschau({ punkte }: { punkte: Punkt[] }) {
                     <option value="">–</option>
                     {p.optionen?.map((o) => <option key={o.wert}>{o.wert}</option>)}
                   </Auswahl>
+                )}
+                {p.typ === 'anweisung' && (
+                  <div className="mt-1 space-y-2">
+                    <Anweisung text={p.anweisung} />
+                    <div className="flex flex-wrap gap-2">
+                      {erlaubteWerte(p).map((w) => knopf(werte[p.id]?.status === w, wertText(p, w), () => setze(p.id, { status: w as AntwortWert['status'] })))}
+                    </div>
+                    {(werte[p.id]?.status === 'io' || werte[p.id]?.status === 'nio') && (
+                      <div className="text-sm text-slate-400">[ {t('Ergebnis')}{werte[p.id]?.status === 'nio' && <span className="text-red-600"> *</span>} ]{werte[p.id]?.status === 'nio' && <> [ {t('Mangelstufe')}<span className="text-red-600"> *</span> ]</>}</div>
+                    )}
+                  </div>
                 )}
                 {p.typ === 'status' && (
                   <div className="mt-1 flex gap-2">

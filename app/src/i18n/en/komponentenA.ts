@@ -373,4 +373,6 @@ export const KOMPONENTENA: Record<string, string> = {
   'Übernahme bei {n} zurücknehmen': 'Undo take-over for {n}',
   'Übernommener Prüfstand bei {n} {elemente} zurückgenommen.': 'Taken-over inspection status undone for {n} {elemente}.',
   'übernommen {datum}': 'taken over {datum}',
+  'Projekt unterstützen': 'Support this project',
+  'Prüfung geschafft! Hilft Ihnen die App bei der Arbeit? Dann unterstützen Sie gern die Weiterentwicklung.': 'Inspection done! Does the app help you with your work? Then please consider supporting its development.',
 }

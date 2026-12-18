@@ -31,6 +31,7 @@ function felder(p: Punkt, alle: Punkt[]): [string, string][] {
     [t('Text'), p.text],
     [t('Abschnitt'), p.abschnitt],
     [t('Antworttyp'), PUNKT_TYPEN[p.typ] ?? p.typ],
+    [t('Arbeitsanweisung'), p.anweisung ?? ''],
     [t('Pflichtangabe'), ja(p.pflicht)],
     [t('Hinweis'), p.hinweis ?? ''],
     [t('Einheit'), p.einheit ?? ''],
