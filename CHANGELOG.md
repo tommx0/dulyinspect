@@ -7,6 +7,14 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.98.1 – 2026-12-19
+
+Link to GitHub Sponsors in the header. No database migration.
+
+- The **link to GitHub Sponsors** is now in the header of every page (on phones and tablets as a
+  heart icon) instead of on the start page only. The note after a completed inspection stays.
+- On narrow phones, the logo shrinks so that the menu button always stays visible.
+
 ## 2.98.0 – 2026-12-18
 
 Set the inspection date when entering a handwritten report later. Includes one database migration

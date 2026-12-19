@@ -8,6 +8,7 @@ import { useAuth } from './auth'
 import { DemoAbgleich, DemoBanner } from './components/Demo'
 import { Logo } from './components/Logo'
 import { RechtsLinks } from './components/Rechtstext'
+import { SponsorMenue } from './components/Sponsor'
 import { SyncAnzeige } from './components/SyncAnzeige'
 import { ENTWICKLER, ENTWICKLER_ZEIGEN } from './lib/entwickler'
 import { VORSCHAU, VORSCHAU_FUSSZEILE } from './lib/vorschau'
@@ -175,17 +176,18 @@ export function Layout() {
   return (
     <div className="min-h-dvh">
       <header ref={kopf} className="sticky top-0 z-10 border-b-4 border-akzent bg-white shadow-sm">
-        {/* Zeile 1: Logo zentriert, rechts Benutzer bzw. Menü-Knopf */}
-        <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-3 pb-2">
+        {/* Zeile 1: Logo zentriert (am schmalen Handy schrumpft es, damit der Menü-Knopf im Bild bleibt), rechts Benutzer bzw. Menü-Knopf */}
+        <div className="mx-auto grid max-w-7xl grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-3 pb-2">
           <div><SyncAnzeige /></div>
           <NavLink to="/" aria-label={t('Startseite')} className="flex flex-col items-center">
-            <Logo className="h-9 w-auto max-w-48 object-contain md:h-12 md:max-w-72" />
+            <Logo className="h-9 w-auto max-w-[min(100%,12rem)] object-contain md:h-12 md:max-w-72" />
           </NavLink>
-          <div className="flex justify-end">
+          <div className="flex items-center justify-end">
             <div className="hidden flex-col items-end text-sm md:flex">
               <span className="text-slate-500">{benutzer?.name || benutzer?.email}</span>
               <button onClick={abmelden} className="rounded-md px-2 py-1 text-slate-700 hover:bg-slate-100">{t('Abmelden')}</button>
             </div>
+            <SponsorMenue nurHerz />
             <button className="rounded-md p-2 text-slate-700 hover:bg-slate-100 md:hidden" aria-label={t('Menü')} aria-expanded={menueOffen}
               onClick={() => setMenueOffen(!menueOffen)}>{menueOffen ? <X className="size-6" aria-hidden /> : <Menu className="size-6" aria-hidden />}</button>
           </div>
@@ -197,6 +199,7 @@ export function Layout() {
               ? <MenueGruppe key={e.gruppe} g={e} offen={offeneGruppe === e.gruppe}
                 onUmschalten={() => setOffeneGruppe(offeneGruppe === e.gruppe ? null : e.gruppe)} />
               : <MenuePunkt key={e.zu} p={e} />))}
+            <SponsorMenue />
           </div>
         </nav>
         {/* Handy: Kacheln, nach Gruppen gegliedert */}
