@@ -5,6 +5,7 @@ import { Logo } from './Logo'
 import { bloecke, linkZiel, RECHTSTEXT_TITEL, verlinken, type Rechtstext, type RechtstextArt } from '../lib/rechtstext'
 import { ausCache, rechtsLinksBeobachten, rechtstextLaden, webadressenLaden } from '../lib/rechtstextLaden'
 import { RechtstextHtml } from './RechtstextHtml'
+import { datenschutzVorgabe } from '../lib/datenschutzVorgabe'
 import { LIZENZBEDINGUNGEN, LIZENZBEDINGUNGEN_STAND } from '../lib/lizenzbedingungen'
 import { LIZENZ_LINK, LIZENZ_NAME } from '../lib/entwickler'
 import { fehlertext } from '../lib/supabase'
@@ -104,6 +105,13 @@ function RechtstextSeite({ art, vonInnen }: { art: RechtstextArt; vonInnen: bool
           {text.format === 'html' ? <RechtstextHtml html={text.inhalt} /> : <RechtstextInhalt text={text.inhalt} />}
         </div>
       ) : text === undefined && !fehler ? <p className="text-slate-500">{t('Laden …')}</p>
+        : art === 'datenschutz' && !fehler ? (
+          // Der Betreiber hat nichts hinterlegt: die Hinweise der App selbst
+          <div className="karte space-y-4 p-5">
+            <p className="text-sm text-slate-500">{t('Allgemeine Hinweise zur Datenverarbeitung in dieser App. Der Betreiber hat noch keine eigene Datenschutzerklärung hinterlegt.')}</p>
+            <RechtstextInhalt text={datenschutzVorgabe()} />
+          </div>
+        )
         : <p className="karte p-5 text-slate-600">{fehler ? t('Der Text konnte nicht geladen werden ({fehler}).', { fehler }) : t('Noch nicht hinterlegt.')}</p>}
     </Vollbild>
   )

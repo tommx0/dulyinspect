@@ -5,6 +5,7 @@ import { Formular, type FeldDef } from '../components/Formular'
 import { Weiter } from '../components/Symbole'
 import { alsWebadresse, RECHTSTEXT_FORMATE, RECHTSTEXT_TITEL } from '../lib/rechtstext'
 import { rechtsLinksZuruecksetzen } from '../lib/rechtstextLaden'
+import { datenschutzVorgabe } from '../lib/datenschutzVorgabe'
 import { Fehler, Laden, Seite } from '../components/ui'
 import { fehlertext, supabase, type Aenderung } from '../lib/supabase'
 import { useAbfrage } from '../lib/useAbfrage'
@@ -34,7 +35,9 @@ function rechtstextFelder(w: Record<string, unknown>): FeldDef[] {
       { name: `${art}_format`, label: t('{titel} als', { titel }), typ: 'select', pflicht: true, optionen: RECHTSTEXT_FORMATE },
       format === 'link'
         ? { name: art, label: t('{titel} – Webadresse', { titel }), typ: 'url', breit: true, hinweis: t('Vollständige Adresse mit https://, z. B. die Seite „{titel}“ Ihrer Website.', { titel }) }
-        : { name: art, label: titel, typ: 'textarea', zeilen: art === 'impressum' ? 14 : 20, hinweis: format === 'html' ? HINWEIS_HTML : HINWEIS_TEXT },
+        : { name: art, label: titel, typ: 'textarea', zeilen: art === 'impressum' ? 14 : 20, hinweis: format === 'html' ? HINWEIS_HTML : HINWEIS_TEXT,
+            // Nur ins leere Feld, damit kein eigener Text verloren geht
+            knopf: art === 'datenschutz' && format === 'text' && !w[art] ? { text: t('Vorlage einfügen'), wert: () => datenschutzVorgabe() } : undefined },
     ]
   })
 }
@@ -90,6 +93,9 @@ export function RechtstexteBereich() {
       <h2 className="font-semibold">{t('Impressum und Datenschutzerklärung')}</h2>
       <p className="text-sm text-slate-600">
         {t('Öffentlich lesbar – auch ohne Anmeldung – über die Links unten auf jeder Seite und auf der Anmeldeseite. Je Text wählbar: eigener Text mit einfacher Formatierung, HTML (z. B. aus einem Generator für Rechtstexte) oder ein Link auf eine externe Seite wie Ihre Website – dann führen die Links direkt dorthin.')}
+      </p>
+      <p className="text-sm text-slate-600">
+        {t('Ohne eigene Datenschutzerklärung zeigt die App allgemeine Hinweise zu ihrer Datenverarbeitung. „Vorlage einfügen“ übernimmt sie ins Feld. Ergänzen Sie dort Ihre Angaben: Verantwortlicher, Serverstandort, Dienstleister und Aufbewahrungsfristen.')}
       </p>
       <Fehler text={firma.fehler} />
       <Gespeichert text={meldung} />

@@ -26,7 +26,7 @@ export interface FeldDef {
   dezimal?: boolean
   /** Auswahlfeld: zusätzlicher Eintrag zum Neuanlegen. Der Aufrufer öffnet seinen Dialog und ruft nach dem Anlegen setze(id) auf. */
   neu?: { text: string; onWahl: (setze: (wert: string) => void) => void }
-  /** Textfeld: Knopf daneben, der den Wert aus den aktuellen Werten setzt (z. B. „Erste freie“ Nummer).
+  /** Textfeld: Knopf daneben (bei textarea darunter), der den Wert aus den aktuellen Werten setzt (z. B. „Erste freie“ Nummer).
    *  vorbelegen: der Wert steht schon beim Öffnen im Feld und folgt Änderungen anderer Felder, solange er nicht von Hand geändert wurde. */
   knopf?: { text: string; wert: (werte: Record<string, unknown>) => unknown; vorbelegen?: boolean }
 }
@@ -133,6 +133,10 @@ export function Formular({ felder: felderDef, start, onSpeichern, onAbbrechen, o
           let eingabe: ReactNode
           if (f.typ === 'textarea') {
             eingabe = <textarea {...gemeinsam} rows={f.zeilen ?? 3} value={String(wert ?? '')} onChange={(e) => setze(f.name, e.target.value)} />
+            if (f.knopf) {
+              const { text, wert: neuerWert } = f.knopf
+              eingabe = <>{eingabe}<button type="button" className="btn-sekundaer mt-1" onClick={() => setze(f.name, neuerWert(werte))}>{text}</button></>
+            }
           } else if (f.typ === 'select') {
             eingabe = (
               <Auswahl {...gemeinsam} value={String(wert ?? '')} onChange={(e) => (e.target.value === NEU ? f.neu?.onWahl((w) => setze(f.name, w)) : setze(f.name, e.target.value))}

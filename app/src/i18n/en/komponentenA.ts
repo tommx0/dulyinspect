@@ -232,6 +232,7 @@ export const KOMPONENTENA: Record<string, string> = {
   '{titel} finden Sie unter': '{titel} can be found at',
   'Der Text konnte nicht geladen werden ({fehler}).': 'The text could not be loaded ({fehler}).',
   'Noch nicht hinterlegt.': 'Not provided yet.',
+  'Allgemeine Hinweise zur Datenverarbeitung in dieser App. Der Betreiber hat noch keine eigene Datenschutzerklärung hinterlegt.': 'General information on data processing in this app. The operator has not provided its own privacy policy yet.',
   'Diese Fassung von DulyInspect ist freie Software unter der {lizenz}.': 'This edition of DulyInspect is free software under the {lizenz}.',
   'Lizenztext und Quellcode': 'Licence text and source code',
   'Verwendete Open-Source-Software': 'Open-source software used',

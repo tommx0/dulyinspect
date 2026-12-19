@@ -26,6 +26,8 @@ export const SEITENA: Record<string, string> = {
   'Öffentlich lesbar – auch ohne Anmeldung – über die Links unten auf jeder Seite und auf der Anmeldeseite. Je Text wählbar: eigener Text mit einfacher Formatierung, HTML (z. B. aus einem Generator für Rechtstexte) oder ein Link auf eine externe Seite wie Ihre Website – dann führen die Links direkt dorthin.': 'Publicly readable – even without logging in – via the links at the bottom of every page and on the login page. For each text you can choose: your own text with simple formatting, HTML (e.g. from a legal text generator) or a link to an external page such as your website – the links then lead straight there.',
   'Impressum ansehen': 'View legal notice',
   'Datenschutz ansehen': 'View privacy policy',
+  'Vorlage einfügen': 'Insert template',
+  'Ohne eigene Datenschutzerklärung zeigt die App allgemeine Hinweise zu ihrer Datenverarbeitung. „Vorlage einfügen“ übernimmt sie ins Feld. Ergänzen Sie dort Ihre Angaben: Verantwortlicher, Serverstandort, Dienstleister und Aufbewahrungsfristen.': 'Without your own privacy policy, the app shows general information on its data processing. “Insert template” copies it into the field. Add your details there: controller, server location, service providers and retention periods.',
   '(gespeicherter Stand)': '(saved version)',
   '{titel}: Bitte eine vollständige Webadresse mit https:// eintragen.': '{titel}: Please enter a full web address with https://.',
   'Impressum und Datenschutzerklärung gespeichert.': 'Legal notice and privacy policy saved.',

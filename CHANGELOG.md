@@ -7,6 +7,18 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.99.1 – 2026-12-19
+
+Privacy information out of the box. No database migration.
+
+- Until you store your own **privacy policy**, the “Datenschutz”/“Privacy” page now shows general
+  information in German and English: which data the app processes, where it is stored, what it sends
+  and how long it is kept. Until now the page only said “Not provided yet.” Your own text or link
+  always takes precedence.
+- **Insert template** (Einstellungen → Impressum und Datenschutz) copies this text into the empty
+  field, so you can add your details: controller, server location, service providers and retention
+  periods. The text has not been reviewed by a lawyer.
+
 ## 2.99.0 – 2026-12-19
 
 Symbols for every kind of element in the tree view, and CO₂ extinguishers can be saved. Includes one
