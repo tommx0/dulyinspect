@@ -7,6 +7,17 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.99.0 – 2026-12-19
+
+Symbols for every kind of element in the tree view, and CO₂ extinguishers can be saved. Includes one
+database migration (applied automatically on the first start, after the backup).
+
+- **Symbols in the tree view** and in its PDF and PNG export for circuits (230 V blue, 400 V red) and
+  fixed appliances, portable appliances, PV strings, smoke and heat vent components, CO₂ extinguishers
+  and fire blankets. Until now these showed only their number.
+- Fixed: **CO₂ extinguishers** and **CO₂ release devices** (smoke and heat vents) could not be saved;
+  the database rejected them.
+
 ## 2.98.1 – 2026-12-19
 
 Link to GitHub Sponsors in the header. No database migration.

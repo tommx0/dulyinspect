@@ -37,7 +37,7 @@ function baumDaten(a: Angaben, jetzt: Date, inhalt: SymbolInhalt): BaumDaten {
   const farbe = (art: string | null) => elementFarbe(art, artIndex.get(art ?? '') ?? null)
   const symbole = new Map<string | null, string | null>()
   const symbol = (art: string | null) => {
-    if (!symbole.has(art)) { const s = elementSymbol(art); symbole.set(art, s && inhalt(s)) }
+    if (!symbole.has(art)) { const s = elementSymbol(art, a.anlagenart); symbole.set(art, s && inhalt(s)) }
     return symbole.get(art)!
   }
   const aeste = baumAeste(a.gruppen, a.elemente, a.stillgelegte)

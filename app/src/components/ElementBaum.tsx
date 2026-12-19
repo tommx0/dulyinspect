@@ -8,7 +8,7 @@ import {
   DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
   type Announcements, type CollisionDetection, type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core'
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Pencil, Plus, Trash2, Undo2, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Pencil, Plus, Trash2, Undo2, X, type LucideIcon } from 'lucide-react'
 import type { ElementDefinition } from '../lib/anlagenarten'
 import { baumAeste, naechsterGruppenName, nummerBeimVerschieben, nummernZumAnhaengen, type Ast } from '../lib/elementBaum'
 import { nummernText, schreibweiseAngleichen } from '../lib/elemente'
@@ -87,6 +87,7 @@ export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppe
   const aktive = useMemo(() => elemente.filter((e) => e.aktiv), [elemente])
   const artIndex = useMemo(() => new Map(def.arten.map((a, i) => [a.schluessel, i])), [def.arten])
   const farbe = (schluessel: string | null) => elementFarbe(schluessel, artIndex.get(schluessel ?? '') ?? null)
+  const symbol = (schluessel: string | null) => elementSymbol(schluessel, anlagenart)
   const artName = (schluessel: string | null) => t(def.arten.find((a) => a.schluessel === schluessel)?.name ?? '–')
   const astText = (name: string | null) => (name === null ? t('ohne {gruppe}', { gruppe: gruppeName }) : `${gruppeName} ${name}`)
   const elementText = (e: Pick<Element, 'nummer' | 'gruppe'>) => `${einzahl} ${e.nummer}${e.gruppe ? ` · ${gruppeName} ${e.gruppe}` : ''}`
@@ -321,7 +322,7 @@ export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppe
   const alleEingeklappt = aeste.length > 0 && aeste.every((a) => eingeklappt.has(astSchluessel(a.name)))
 
   const zustand: BaumKontext = {
-    auswahl, setAuswahl, farbe, artName, mangelJe, eingeklappt, umschalten, hinzufuegen, darfAnhaengen, gesperrt, beschaeftigt,
+    auswahl, setAuswahl, farbe, symbol, artName, mangelJe, eingeklappt, umschalten, hinzufuegen, darfAnhaengen, gesperrt, beschaeftigt,
     einzahl, mehrzahl, gruppeName, astText, zieht, umbenennen, setUmbenennen, gruppeUmbenennen, anzahl, art, entfernen,
   }
 
@@ -335,7 +336,7 @@ export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppe
             {def.arten.map((a, i) => {
               const f = farbe(a.schluessel)
               const an = art === a.schluessel
-              const Bild = elementSymbol(a.schluessel) ?? OHNE_SYMBOL
+              const Bild = symbol(a.schluessel) ?? OHNE_SYMBOL
               return (
                 <button key={a.schluessel} type="button" role="radio" aria-checked={an} onClick={() => setArt(a.schluessel)}
                   title={i < 9 ? t('Taste {n}', { n: i + 1 }) : undefined}
@@ -391,7 +392,7 @@ export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppe
             </ul>
           </div>
           <DragOverlay dropAnimation={null}>
-            {zieht && <span className={`baum-melder pointer-events-none scale-110 bg-white shadow-lg ${farbe(zieht.elementart).ring}`}><KnotenInhalt art={zieht.elementart} nummer={zieht.nummer} /></span>}
+            {zieht && <span className={`baum-melder pointer-events-none scale-110 bg-white shadow-lg ${farbe(zieht.elementart).ring}`}><KnotenInhalt symbol={symbol(zieht.elementart)} nummer={zieht.nummer} /></span>}
           </DragOverlay>
         </DndContext>
 
@@ -440,6 +441,7 @@ interface BaumKontext {
   auswahl: Auswahl
   setAuswahl: (a: Auswahl) => void
   farbe: (art: string | null) => ElementFarbe
+  symbol: (art: string | null) => LucideIcon | null
   artName: (art: string | null) => string
   mangelJe: Map<string, { stufe: number; status: string; beschreibung: string }>
   eingeklappt: Set<string>
@@ -583,8 +585,7 @@ function MelderZeilen({ label, children }: { label: string; children: ReactNode 
 }
 
 /** Inhalt eines Knotens: Symbol der Art über der Nummer; ohne Symbol nur die Nummer. */
-function KnotenInhalt({ art, nummer }: { art: string | null; nummer: string }) {
-  const Bild = elementSymbol(art)
+function KnotenInhalt({ symbol: Bild, nummer }: { symbol: LucideIcon | null; nummer: string }) {
   if (!Bild) return <span className="max-w-full truncate px-0.5 text-xs">{nummer}</span>
   return (
     <>
@@ -607,7 +608,7 @@ function MelderKnoten({ e, k }: { e: Element; k: BaumKontext }) {
         data-gewaehlt={gewaehlt ? 'ja' : undefined} data-element={e.nummer}
         onClick={() => k.setAuswahl({ art: 'element', id: e.id })}
         className={`baum-melder ${f.ring} ${gewaehlt ? `${f.hell} ring-3 ring-akzent ring-offset-1` : 'bg-white'} ${e.aktiv ? '' : 'border-dashed opacity-50'} ${isDragging ? 'opacity-30' : ''}`}>
-        <KnotenInhalt art={e.elementart} nummer={e.nummer} />
+        <KnotenInhalt symbol={k.symbol(e.elementart)} nummer={e.nummer} />
         {mangel && <span className={`absolute -right-0.5 -top-0.5 size-3 rounded-full ring-2 ring-white ${mangel.stufe >= 3 ? 'bg-red-600' : 'bg-amber-400'}`} aria-hidden />}
       </button>
     </li>
@@ -657,7 +658,7 @@ function ElementTafel({ e, def, k, mangel, elementText, onAendern, onBearbeiten,
   return (
     <div className="space-y-3" data-tafel="element">
       <div className="flex items-center gap-3">
-        <span className={`baum-melder shrink-0 ${f.ring} ${f.hell}`} aria-hidden><KnotenInhalt art={e.elementart} nummer={e.nummer} /></span>
+        <span className={`baum-melder shrink-0 ${f.ring} ${f.hell}`} aria-hidden><KnotenInhalt symbol={k.symbol(e.elementart)} nummer={e.nummer} /></span>
         <div className="min-w-0">
           <h3 className="truncate font-semibold leading-tight">{k.einzahl} {e.nummer}</h3>
           <p className="truncate text-xs text-slate-500">{k.astText(e.gruppe ?? null)}{!e.aktiv && ` · ${t('stillgelegt')}`}</p>
@@ -750,7 +751,7 @@ function GruppeTafel({ ast, k, istAdmin, onLoeschen }: { ast: Ast<Element>; k: B
 
 /** Kleines farbiges Symbol einer Art (Legende in der Seitenleiste) */
 function ArtPunkt({ art, k }: { art: string | null; k: BaumKontext }) {
-  const Bild = elementSymbol(art) ?? OHNE_SYMBOL
+  const Bild = k.symbol(art) ?? OHNE_SYMBOL
   return <span className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full text-white ${k.farbe(art).voll}`} aria-hidden>{createElement(Bild, { className: 'size-3', strokeWidth: 2.25 })}</span>
 }
 

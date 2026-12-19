@@ -1,11 +1,76 @@
 // Symbole je Art eines Elements (Melder, Leuchten, Komponenten …) für den Baum der Elemente (src/components/ElementBaum.tsx).
 // Schlüssel wie in src/lib/anlagenarten.ts; gleiche Schlüssel in verschiedenen Anlagenarten (z. B. „rauchmelder“ bei BMA und RWA)
-// meinen dasselbe Gerät. Arten ohne Eintrag zeigen nur ihre Nummer.
+// meinen dasselbe Gerät; Ausnahmen stehen in JE_ANLAGENART. Arten ohne Eintrag zeigen nur ihre Nummer.
 import {
-  AlarmSmoke, AudioWaveform, BellRing, Blinds, BrickWallShield, Cable, CircleDot, CloudFog, CloudRain, Cog, Combine, Cpu, DoorOpen, Droplets,
-  Fan, FireExtinguisher, Flame, Footprints, Gauge, Grid2x2X, Keyboard, KeyRound, Lightbulb, LockKeyhole, Magnet, Megaphone, MoveHorizontal, Pointer,
-  Radar, Radio, ScanLine, ShieldAlert, Siren, Thermometer, ToggleRight, Wind, WindArrowDown, Zap, type LucideIcon,
+  AlarmSmoke, AudioWaveform, BellRing, Blinds, BrickWallShield, Cable, CircleDot, CloudFog, CloudRain, Coffee, Cog, Combine, Cpu, DoorOpen, Drill,
+  Droplets, Fan, FireExtinguisher, Flame, Footprints, Gauge, Grid2x2X, Heater, Keyboard, KeyRound, LampDesk, Lightbulb, LockKeyhole, Magnet, Megaphone,
+  Monitor, MoveHorizontal, Plug, Pointer, Radar, Radio, ScanLine, ShieldAlert, Siren, SolarPanel, Spool, Thermometer, ToggleRight, Wind, WindArrowDown,
+  Zap, createLucideIcon, type LucideIcon,
 } from 'lucide-react'
+
+// Eigene Symbole im Strichstil von Lucide (24 × 24), wo dort nichts Passendes ist
+/** Schuko-Steckdose: zwei Kontakte, oben und unten die Schutzkontakte */
+const Schuko = createLucideIcon('schuko', [
+  ['circle', { cx: '12', cy: '12', r: '10', key: 'rand' }],
+  ['path', { d: 'M12 2v4', key: 'oben' }],
+  ['path', { d: 'M12 18v4', key: 'unten' }],
+  ['path', { d: 'M8 12h.01', strokeWidth: 3.5, key: 'links' }],
+  ['path', { d: 'M16 12h.01', strokeWidth: 3.5, key: 'rechts' }],
+])
+/** CEE-Drehstromdose: fünf Kontakte im Kreis, unten die Nase */
+const Cee = createLucideIcon('cee', [
+  ['path', { d: 'M9 20.5a9.5 9.5 0 1 1 6 0V22H9z', key: 'rand' }],
+  ['path', { d: 'M12 6.5h.01', strokeWidth: 3, key: 'k1' }],
+  ['path', { d: 'M16.8 10h.01', strokeWidth: 3, key: 'k2' }],
+  ['path', { d: 'M15 15.5h.01', strokeWidth: 3, key: 'k3' }],
+  ['path', { d: 'M9 15.5h.01', strokeWidth: 3, key: 'k4' }],
+  ['path', { d: 'M7.2 10h.01', strokeWidth: 3, key: 'k5' }],
+])
+/** Steckdosenleiste mit drei Steckplätzen und Anschlussleitung */
+const Steckdosenleiste = createLucideIcon('steckdosenleiste', [
+  ['rect', { x: '5', y: '5', width: '18', height: '9', rx: '2.5', key: 'leiste' }],
+  ['path', { d: 'M5 9.5H4a3 3 0 0 0-3 3V20', key: 'leitung' }],
+  ['path', { d: 'M9.5 9.5h.01', strokeWidth: 3, key: 's1' }],
+  ['path', { d: 'M14 9.5h.01', strokeWidth: 3, key: 's2' }],
+  ['path', { d: 'M18.5 9.5h.01', strokeWidth: 3, key: 's3' }],
+])
+/** Rauchabzugsgerät: geöffnete Klappe auf dem Dach, Rauch zieht nach oben ab */
+const Rauchabzug = createLucideIcon('rauchabzug', [
+  ['path', { d: 'M2 21h20', key: 'dach' }],
+  ['path', { d: 'M5 21v-5h14v5', key: 'rahmen' }],
+  ['path', { d: 'M5 16 13 6', key: 'klappe' }],
+  ['path', { d: 'M18 12V3', key: 'zug' }],
+  ['path', { d: 'm15 6 3-3 3 3', key: 'spitze' }],
+])
+/** Klappe im Kanal, schräg gestellt um ihre Achse */
+const Kanalklappe = createLucideIcon('kanalklappe', [
+  ['path', { d: 'M2 4h20', key: 'oben' }],
+  ['path', { d: 'M2 20h20', key: 'unten' }],
+  ['path', { d: 'm7 17 3.2-3.2', key: 'blatt1' }],
+  ['path', { d: 'm13.8 10.2 3.2-3.2', key: 'blatt2' }],
+  ['circle', { cx: '12', cy: '12', r: '2.5', key: 'achse' }],
+])
+/** Druckgasflasche (CO₂-Auslöseeinrichtung) */
+const Druckflasche = createLucideIcon('druckflasche', [
+  ['path', { d: 'M7 12a5 5 0 0 1 10 0v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z', key: 'flasche' }],
+  ['path', { d: 'M12 7V2', key: 'ventil' }],
+  ['path', { d: 'M9 3h6', key: 'rad' }],
+  ['path', { d: 'M7 15h10', key: 'band' }],
+])
+/** Löschdecke: Behälter mit Flamme, unten die beiden Zugbänder */
+const Loeschdecke = createLucideIcon('loeschdecke', [
+  ['rect', { x: '3', y: '2', width: '18', height: '15', rx: '2', key: 'behaelter' }],
+  ['path', { d: 'M8 17v5', key: 'band1' }],
+  ['path', { d: 'M16 17v5', key: 'band2' }],
+  ['path', { d: 'M12 5.5c.5 2 3 2.8 3 5a3 3 0 0 1-6 0c0-1.2.8-1.8 1.5-2.5.7-.7 1.3-1.5 1.5-2.5z', key: 'flamme' }],
+])
+/** PV-Strang mit Leistungsoptimierern: Modul mit Blitz */
+const SolarOptimierer = createLucideIcon('solar-optimierer', [
+  ['path', { d: 'M6.2 3.2A2 2 0 0 1 8 2h12a1 1 0 0 1 .9 1.5l-5.2 12.3A2 2 0 0 1 13.9 17H3a1 1 0 0 1-.9-1.5z', key: 'modul' }],
+  ['path', { d: 'm12.5 5.5-3 4h4l-3 4', key: 'blitz' }],
+  ['path', { d: 'M9 17v5', key: 'fuss' }],
+  ['path', { d: 'M5 22h8', key: 'boden' }],
+])
 
 const SYMBOLE: Record<string, LucideIcon> = {
   // Brandmeldeanlage
@@ -48,6 +113,9 @@ const SYMBOLE: Record<string, LucideIcon> = {
   wind_regen: CloudRain,
   zuluft: DoorOpen,
   ventilator: Fan,
+  rauchabzugsgeraet: Rauchabzug,
+  entrauchungsklappe: Kanalklappe,
+  rauchschuerze: Blinds,
   // Rauchwarnmelder
   rauchwarnmelder: AlarmSmoke,
   waermewarnmelder: Thermometer,
@@ -57,23 +125,48 @@ const SYMBOLE: Record<string, LucideIcon> = {
   // Sicherheitsbeleuchtung
   sicherheitsleuchte: Lightbulb,
   rettungszeichenleuchte: DoorOpen,
+  // Elektrische Anlagen
+  stromkreis: Schuko,
+  drehstromkreis: Cee,
+  verbraucher: Heater,
+  // Ortsveränderliche Geräte
+  handgeraet: Drill,
+  buerogeraet: Monitor,
+  haushaltsgeraet: Coffee,
+  leuchte: LampDesk,
+  heizgeraet: Heater,
+  verlaengerung: Cable,
+  mehrfachsteckdose: Steckdosenleiste,
+  leitungsroller: Spool,
+  sonstiges: Plug,
+  // Photovoltaik
+  strang: SolarPanel,
+  strang_optimierer: SolarOptimierer,
   // Feuerlöscher
   pulver: FireExtinguisher,
   schaum: FireExtinguisher,
   wasser: FireExtinguisher,
   fettbrand: FireExtinguisher,
   metallbrand: FireExtinguisher,
+  co2: FireExtinguisher,
+  loeschdecke: Loeschdecke,
+}
+
+/** Gleicher Schlüssel, anderes Gerät: geht vor SYMBOLE */
+const JE_ANLAGENART: Record<string, Record<string, LucideIcon>> = {
+  rwa: { co2: Druckflasche },
 }
 
 /** Symbol einer Elementart, z. B. Rauchmelder → Rauch, Bewegungsmelder → Radar; ohne Eintrag null. */
-export function elementSymbol(art: string | null | undefined): LucideIcon | null {
-  return (art && SYMBOLE[art]) || null
+export function elementSymbol(art: string | null | undefined, anlagenart: string | null | undefined): LucideIcon | null {
+  return (art && (JE_ANLAGENART[anlagenart ?? '']?.[art] ?? SYMBOLE[art])) || null
 }
 
 /**
  * Farbfamilie je Art, damit Verwandtes gleich aussieht: Rauch rot, Wärme/Flamme orange, Gas gelb, mehrere Prinzipien violett,
  * von Hand ausgelöst blau, Alarmierung pink, Steuerung und Bedienung grau, Löschanlage und technische Melder grün,
- * Bewegung und Strahl indigo, Öffnung und Verschluss türkis, Durchbruch und Erschütterung braun. Index in FARBEN.
+ * Bewegung und Strahl indigo, Öffnung und Verschluss türkis, Durchbruch und Erschütterung braun. Stromkreise wie CEE-Steckvorrichtungen:
+ * 230 V blau, 400 V rot; Verbraucher grün. PV-Stränge orange, mit Optimierern violett. Index in FARBEN.
  */
 const FAMILIE: Record<string, number> = {
   rauchmelder: 0, ansaugrauchmelder: 0, kanalrauchmelder: 0, rauchwarnmelder: 0, linienmelder: 0,
@@ -87,6 +180,9 @@ const FAMILIE: Record<string, number> = {
   bewegungsmelder: 8, lichtschranke: 8, vorhangmelder: 8, trittmatte: 8,
   oeffnungsmelder: 9, riegelkontakt: 9, sabotagekontakt: 9, zuluft: 9,
   glasbruchmelder: 10, flaechenueberwachung: 10, koerperschall: 10,
+  rauchabzugsgeraet: 3, entrauchungsklappe: 9, rauchschuerze: 10,
+  stromkreis: 4, drehstromkreis: 0, verbraucher: 7,
+  strang: 1, strang_optimierer: 3,
 }
 
 /** Farbfamilie einer Art (Index in FARBEN), ohne Eintrag null: dann zählt die Reihenfolge der Arten. */
