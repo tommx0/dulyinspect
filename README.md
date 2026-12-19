@@ -10,6 +10,8 @@ container, with all data in one volume. It is meant for a small business running
 
 > **Project status:** DulyInspect is a personal spare-time project by a single developer. There is no guarantee that it
 > will be maintained, updated or supported in the future, and security fixes are provided on a best-effort basis.
+>
+> It is developed with the help of [Claude Code](https://claude.com/claude-code), Anthropic's AI coding assistant.
 
 > The app speaks German and English: each device follows its browser language (German if it is German, otherwise English)
 > and can be switched at the bottom of every page. Inspection reports and labels use a fixed language per instance
