@@ -28,23 +28,27 @@ function standardAdresse(): string {
 
 type EtikettZeile = { id: string; anlage: { kunden_bezeichnung: string | null; objekt: { id: string; name: string; endkunde: { id: string; name: string } | null } | null } | null }
 type Groessen = ReturnType<typeof standardGroessen>
-type Mitdrucken = { firma: boolean; anschrift: boolean; email: boolean; web: boolean }
+type Mitdrucken = { firma: boolean; anschrift: boolean; telefon: boolean; email: boolean; web: boolean }
 type Einstellung = {
   formatId: string; eigen: Bogenformat; versatzX: number; versatzY: number; zeile2: boolean
   mitdrucken: { anlage: Mitdrucken; melder: Mitdrucken }
   groessen: Record<string, Groessen> // je Etikettenformat, ohne Eintrag gilt die Vorbelegung nach Etikettengröße
 }
-// Auf den kleinen Melder-Etiketten ist neben dem Code kaum Platz, daher dort ohne Firmenname vorbelegt
+// Auf den kleinen Melder-Etiketten ist neben dem Code kaum Platz, daher dort ohne Firmendaten vorbelegt
 const MITDRUCKEN: Einstellung['mitdrucken'] = {
-  anlage: { firma: true, anschrift: false, email: false, web: false },
-  melder: { firma: false, anschrift: false, email: false, web: false },
+  anlage: { firma: true, anschrift: false, telefon: true, email: false, web: false },
+  melder: { firma: false, anschrift: false, telefon: false, email: false, web: false },
 }
 const EIGEN: Bogenformat = { id: 'eigen', name: 'Eigenes Format', breite: 63.5, hoehe: 33.9, spalten: 3, zeilen: 8, abstandX: 2.5, abstandY: 0 }
 
 function geladen(): Einstellung {
   try {
     const x = JSON.parse(localStorage.getItem(SPEICHER) ?? 'null') as Einstellung | null
-    if (x) return { ...x, eigen: { ...EIGEN, ...x.eigen }, mitdrucken: { ...MITDRUCKEN, ...x.mitdrucken }, groessen: x.groessen ?? {} }
+    // Einstellungen älterer Versionen ergänzen: Fehlt eine Angabe, gilt ihre Vorbelegung
+    if (x) return {
+      ...x, eigen: { ...EIGEN, ...x.eigen }, groessen: x.groessen ?? {},
+      mitdrucken: { anlage: { ...MITDRUCKEN.anlage, ...x.mitdrucken?.anlage }, melder: { ...MITDRUCKEN.melder, ...x.mitdrucken?.melder } },
+    }
   } catch { /* nicht verfügbar */ }
   return { formatId: FORMATE[0].id, eigen: EIGEN, versatzX: 0, versatzY: 0, zeile2: true, mitdrucken: MITDRUCKEN, groessen: {} }
 }
@@ -115,6 +119,7 @@ export default function EtikettenDruck() {
   const firmendaten: [keyof Mitdrucken, string, string | null | undefined][] = [
     ['firma', t('Firmenname'), firma.daten?.name],
     ['anschrift', t('Anschrift'), [firma.daten?.strasse, ort].filter(Boolean).join(', ')],
+    ['telefon', t('Telefon'), firma.daten?.telefon],
     ['email', t('E-Mail'), firma.daten?.email],
     ['web', t('Website'), firma.daten?.web],
   ]
@@ -122,9 +127,10 @@ export default function EtikettenDruck() {
   const setzeGroesse = (x: Partial<Groessen>) => { setE({ ...e, groessen: { ...e.groessen, [format.id]: { ...groessen, ...x } } }); setPdf(null) }
   const optionen: BogenOptionen = {
     format, startPosition: start, versatzX: e.versatzX, versatzY: e.versatzY, probedruck, sprache: druckSprache,
-    firma: firma.daten?.name ?? '', telefon: firma.daten?.telefon, mandantencode: firma.daten?.mandantencode,
+    firma: firma.daten?.name ?? '', mandantencode: firma.daten?.mandantencode,
     firmaGroesse: mit.firma ? groessen.firma : null, freitext, freitextGroesse: groessen.freitext, messen,
-    anschrift: mit.anschrift ? { strasse: firma.daten?.strasse, ort } : null, email: mit.email ? firma.daten?.email : null, web: mit.web ? firma.daten?.web : null,
+    anschrift: mit.anschrift ? { strasse: firma.daten?.strasse, ort } : null, telefon: mit.telefon ? firma.daten?.telefon : null,
+    email: mit.email ? firma.daten?.email : null, web: mit.web ? firma.daten?.web : null,
     angabenGroesse: groessen.angaben,
   }
   const melderEtikett = (c: string): Etikett => ({ id: c, anzeige: codeZeilen(c), hinweis: tIn(druckSprache, 'Melder-Code'), zeile2: null, qr: '' })
@@ -291,7 +297,7 @@ export default function EtikettenDruck() {
             </div>
             <div className="grid gap-3 lg:grid-cols-3">
               {([['firma', t('Schriftgröße Firmenname'), mit.firma], ['freitext', t('Schriftgröße Freitext'), true],
-                ['angaben', t('Schriftgröße Kontaktdaten'), mit.anschrift || mit.email || mit.web]] as const).map(([k, name, aktiv]) => (
+                ['angaben', t('Schriftgröße Kontaktdaten'), mit.anschrift || mit.telefon || mit.email || mit.web]] as const).map(([k, name, aktiv]) => (
                 <div key={k}>
                   <label htmlFor={`${k}-groesse`}>{name}</label>
                   <Auswahl id={`${k}-groesse`} value={groessen[k]} disabled={!aktiv} onChange={(x) => setzeGroesse({ [k]: Number(x.target.value) })}>

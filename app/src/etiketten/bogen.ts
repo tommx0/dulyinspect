@@ -48,17 +48,17 @@ export interface BogenOptionen {
   versatzY?: number
   probedruck?: boolean // Rahmen um jedes Feld, zum Ausrichten auf Normalpapier
   firma: string
-  telefon?: string | null
-  mandantencode?: string | null // klein in der Firmenzeile, auf sehr kleinen Etiketten in eigener Zeile
+  mandantencode?: string | null // steht immer klein auf dem Etikett: hinter dem Hinweis, sonst in eigener Zeile ganz unten
   /** Sprache des Aufdrucks: die der Protokolle dieser Instanz (firma.protokoll_sprache), ohne Angabe Deutsch */
   sprache?: Sprache
-  /** Schriftgröße (pt) des Firmennamens in eigener Zeile oben; ohne Angabe steht er nur auf großen Etiketten in der Kontaktzeile */
+  /** Schriftgröße (pt) des Firmennamens in eigener Zeile oben; ohne Angabe wird er nicht gedruckt */
   firmaGroesse?: number | null
   /** Eigener Text auf allen Etiketten, Zeilenumbrüche erlaubt */
   freitext?: string | null
   freitextGroesse?: number // pt
-  /** Weitere Firmendaten, je Angabe eine eigene Zeile über der Telefonnummer */
+  /** Weitere Firmendaten, je Angabe eine eigene Zeile unten; ohne Angabe nicht gedruckt */
   anschrift?: { strasse?: string | null; ort?: string | null } | null
+  telefon?: string | null
   email?: string | null
   web?: string | null
   angabenGroesse?: number // pt
@@ -139,7 +139,7 @@ export function umbrechen(text: string, breite: number, passt: (zeile: string, b
 }
 
 export interface Textblock {
-  art: 'firma' | 'id' | 'zeile2' | 'freitext' | 'hinweis' | 'angaben' | 'kontakt'
+  art: 'firma' | 'id' | 'zeile2' | 'freitext' | 'hinweis' | 'angaben' | 'code'
   zeilen: string[]
   groesse: number // pt
   fett?: boolean
@@ -159,7 +159,7 @@ export interface Aufteilung {
 
 /**
  * Was wo auf dem Etikett steht – gemeinsame Grundlage für PDF und Voransicht, damit beide dasselbe zeigen.
- * Nummer, Bezeichnung, Hinweis und Kontakt haben Vorrang; Firmenname, Freitext und weitere Firmendaten teilen sich den übrigen Platz.
+ * Nummer, Bezeichnung, Hinweis und Mandantencode haben Vorrang; Firmenname, Freitext und weitere Firmendaten teilen sich den übrigen Platz.
  * Ab 55 mm Höhe steht der Text senkrecht mittig, im Hochformat unter dem QR-Code.
  */
 export function etikettAufteilung(e: Etikett, o: BogenOptionen): Aufteilung {
@@ -172,7 +172,6 @@ export function etikettAufteilung(e: Etikett, o: BogenOptionen): Aufteilung {
   const spalt = gross ? 3 : 2 // mm zwischen QR-Code und Text
   const textBreite = f.breite - 2 * rand - (hoch ? 0 : qr + spalt)
   const klein = f.breite < 90
-  const sehrKlein = f.breite < 50 // z. B. 38 × 21 mm: nur Code und kurzer Hinweis, keine Kontaktzeile
   const messen = o.messen ?? schaetzen
   const zeilen = (text: string, groesse: number, fett = false) =>
     umbrechen(text, textBreite * MM, (z, b) => messen(z, groesse, fett) <= b)
@@ -181,9 +180,6 @@ export function etikettAufteilung(e: Etikett, o: BogenOptionen): Aufteilung {
   // Melder-Codes bestehen aus breiten Großbuchstaben und Ziffern (WWWWW ist der ungünstigste Fall), daher ein Zeichen = 1 Schrifthöhe
   const idGroesse = Math.min(st.id, (textBreite * MM) / (Math.max(...id.map((z) => z.length)) * (e.anzeige ? 1 : 0.64)))
   const firma = o.firmaGroesse ? o.firma.trim() : ''
-  const kontakt = sehrKlein ? [o.mandantencode]
-    : firma ? [o.telefon, o.mandantencode]
-    : klein ? [o.telefon ?? o.firma, o.mandantencode] : [o.firma, o.telefon, o.mandantencode]
 
   const block = (art: Textblock['art'], text: string | null | undefined, groesse: number, rest: Partial<Textblock> = {}): Textblock[] =>
     text?.trim() ? [{ art, zeilen: zeilen(text, groesse, rest.fett), groesse, abstand: 0, ...rest }] : []
@@ -192,9 +188,14 @@ export function etikettAufteilung(e: Etikett, o: BogenOptionen): Aufteilung {
   const anschrift = [o.anschrift?.strasse, o.anschrift?.ort].map((x) => x?.trim()).filter(Boolean)
   const angaben = [
     anschrift.join(zeilen(anschrift.join(', '), angabenGroesse).length > 1 ? '\n' : ', '),
+    o.telefon?.trim(),
     o.email?.trim(),
     o.web?.trim().replace(/^https?:\/\//i, '').replace(/\/$/, ''),
   ].filter(Boolean).join('\n')
+  // Der Mandantencode steht hinter dem Hinweis, wenn das keine Zeile mehr kostet. Nicht hinter „Melder-Code“: Dort sähe er wie der Code des Melders aus.
+  const hinweis = e.hinweis ?? tIn(o.sprache ?? 'de', 'Prüfetikett – nicht entfernen')
+  const mitCode = [hinweis, o.mandantencode].filter(Boolean).join(' · ')
+  const codeDahinter = !e.hinweis && zeilen(mitCode, st.klein).length === zeilen(hinweis, st.klein).length
   const hoehe = (b: Textblock, n = b.zeilen.length) => b.abstand + n * b.groesse * ZEILENHOEHE
 
   const bloecke: Textblock[] = [
@@ -202,9 +203,9 @@ export function etikettAufteilung(e: Etikett, o: BogenOptionen): Aufteilung {
     { art: 'id', zeilen: id, groesse: idGroesse, fett: true, abstand: firma ? st.luft : 0, sperrung: e.anzeige ? 0 : 0.3 },
     ...block('zeile2', e.zeile2, st.zeile2, { abstand: st.luft }).map((b) => ({ ...b, zeilen: b.zeilen.slice(0, st.zeilen2) })),
     ...block('freitext', o.freitext, o.freitextGroesse ?? st.freitext, { abstand: 1.5 * st.luft }),
-    ...block('hinweis', e.hinweis ?? tIn(o.sprache ?? 'de', 'Prüfetikett – nicht entfernen'), st.klein, { grau: true, abstand: klein ? 2 : 3 * st.luft }),
+    ...block('hinweis', codeDahinter ? mitCode : hinweis, st.klein, { grau: true, abstand: klein ? 2 : 3 * st.luft }),
     ...block('angaben', angaben, angabenGroesse, { grau: true, abstand: 0.5 * st.luft }),
-    ...block('kontakt', kontakt.filter(Boolean).join(' · '), st.klein, { grau: true }),
+    ...block('code', codeDahinter ? null : o.mandantencode, st.klein, { grau: true }),
   ]
 
   const anpassbar = (b: Textblock) => b.art === 'firma' || b.art === 'freitext' || b.art === 'angaben'

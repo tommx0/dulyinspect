@@ -7,6 +7,17 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.100.1 – 2026-12-20
+
+The phone number on QR labels is now optional. No database migration.
+
+- **Phone number**: tick or untick it when printing labels, like company name, address, email and
+  website. It is ticked by default for system labels and unticked for detector labels, where it used to
+  be printed on formats from 50 mm width.
+- An unticked **company name** no longer appears on wide labels either.
+- The **tenant code** is still always printed, now after the "do not remove" note or on its own line
+  below.
+
 ## 2.100.0 – 2026-12-20
 
 More information on the QR labels, a preview, and larger label formats. No database migration.
