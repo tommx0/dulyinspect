@@ -183,6 +183,12 @@ export const PROTOKOLL: Record<string, string> = {
   '48,5 × 25,4 mm · 40 je Bogen (klein, für Melder)': '48.5 × 25.4 mm · 40 per sheet (small, for detectors)',
   '38,1 × 21,2 mm · 65 je Bogen (klein, für Melder)': '38.1 × 21.2 mm · 65 per sheet (small, for detectors)',
   '70 × 42,3 mm · 21 je Bogen (randlos, z. B. Avery Zweckform 3652)': '70 × 42.3 mm · 21 per sheet (borderless, e.g. Avery Zweckform 3652)',
+  '99,1 × 57 mm · 10 je Bogen (groß, z. B. Avery Zweckform L7173)': '99.1 × 57 mm · 10 per sheet (large, e.g. Avery Zweckform L7173)',
+  '99,1 × 67,7 mm · 8 je Bogen (groß, z. B. Avery Zweckform L4715 wetterfest / L7165)': '99.1 × 67.7 mm · 8 per sheet (large, e.g. Avery Zweckform L4715 weatherproof / L7165)',
+  '105 × 74 mm · 8 je Bogen (groß, randlos, z. B. Avery Zweckform 3427)': '105 × 74 mm · 8 per sheet (large, borderless, e.g. Avery Zweckform 3427)',
+  '99,1 × 93,1 mm · 6 je Bogen (sehr groß, z. B. Avery Zweckform L7166)': '99.1 × 93.1 mm · 6 per sheet (very large, e.g. Avery Zweckform L7166)',
+  '99,1 × 139 mm · 4 je Bogen (sehr groß, z. B. Avery Zweckform L4774 wetterfest)': '99.1 × 139 mm · 4 per sheet (very large, e.g. Avery Zweckform L4774 weatherproof)',
+  '105 × 148 mm · 4 je Bogen (sehr groß, randlos, z. B. Avery Zweckform 3483)': '105 × 148 mm · 4 per sheet (very large, borderless, e.g. Avery Zweckform 3483)',
 
   // Schlüsselblatt
   'Schlüsselblatt': 'key sheet',

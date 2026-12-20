@@ -7,6 +7,22 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.100.0 – 2026-12-20
+
+More information on the QR labels, a preview, and larger label formats. No database migration.
+
+- **Company details on the label**: choose company name, address, email and website from the company
+  details when printing labels. Labels for systems now carry the company name on its own line by
+  default; untick it if you do not want that.
+- **Custom text** for all labels on the sheet, such as a fault hotline. It is not stored.
+- **Font sizes** for company name, custom text and contact details, remembered on the device for each
+  label format.
+- **Preview** of the label as it will be printed. A note appears if the text does not fit; number,
+  designation and phone number are always printed in full.
+- **Larger Avery Zweckform formats**: 99.1 × 57, 99.1 × 67.7 (also weatherproof, L4715), 105 × 74,
+  99.1 × 93.1, 99.1 × 139 (weatherproof, L4774) and 105 × 148 mm. Make a test print on plain paper
+  before using a new format; the page margins are calculated from the label sizes.
+
 ## 2.99.1 – 2026-12-19
 
 Privacy information out of the box. No database migration.

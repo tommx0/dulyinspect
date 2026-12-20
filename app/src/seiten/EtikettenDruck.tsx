@@ -2,7 +2,9 @@ import QRCode from 'qrcode'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Fehler, Laden, Seite } from '../components/ui'
-import { bogenAnzahl, bogenPdf, FORMATE, type Bogenformat } from '../etiketten/bogen'
+import { bogenAnzahl, bogenPdf, etikettAufteilung, FORMATE, SCHRIFTGROESSEN, standardGroessen, type Bogenformat, type BogenOptionen, type Etikett, type Messen } from '../etiketten/bogen'
+import { EtikettVorschau } from '../etiketten/EtikettVorschau'
+import { druckschriftLaden } from '../etiketten/schrift'
 import { DIREKTE_ADRESSE, qrInhalt } from '../lib/etikett'
 import { loggen } from '../lib/log'
 import { melderCodesErzeugen, melderQrInhalt } from '../lib/melderCode'
@@ -25,15 +27,26 @@ function standardAdresse(): string {
 }
 
 type EtikettZeile = { id: string; anlage: { kunden_bezeichnung: string | null; objekt: { id: string; name: string; endkunde: { id: string; name: string } | null } | null } | null }
-type Einstellung = { formatId: string; eigen: Bogenformat; versatzX: number; versatzY: number; zeile2: boolean }
+type Groessen = ReturnType<typeof standardGroessen>
+type Mitdrucken = { firma: boolean; anschrift: boolean; email: boolean; web: boolean }
+type Einstellung = {
+  formatId: string; eigen: Bogenformat; versatzX: number; versatzY: number; zeile2: boolean
+  mitdrucken: { anlage: Mitdrucken; melder: Mitdrucken }
+  groessen: Record<string, Groessen> // je Etikettenformat, ohne Eintrag gilt die Vorbelegung nach Etikettengröße
+}
+// Auf den kleinen Melder-Etiketten ist neben dem Code kaum Platz, daher dort ohne Firmenname vorbelegt
+const MITDRUCKEN: Einstellung['mitdrucken'] = {
+  anlage: { firma: true, anschrift: false, email: false, web: false },
+  melder: { firma: false, anschrift: false, email: false, web: false },
+}
 const EIGEN: Bogenformat = { id: 'eigen', name: 'Eigenes Format', breite: 63.5, hoehe: 33.9, spalten: 3, zeilen: 8, abstandX: 2.5, abstandY: 0 }
 
 function geladen(): Einstellung {
   try {
     const x = JSON.parse(localStorage.getItem(SPEICHER) ?? 'null') as Einstellung | null
-    if (x) return { ...x, eigen: { ...EIGEN, ...x.eigen } }
+    if (x) return { ...x, eigen: { ...EIGEN, ...x.eigen }, mitdrucken: { ...MITDRUCKEN, ...x.mitdrucken }, groessen: x.groessen ?? {} }
   } catch { /* nicht verfügbar */ }
-  return { formatId: FORMATE[0].id, eigen: EIGEN, versatzX: 0, versatzY: 0, zeile2: true }
+  return { formatId: FORMATE[0].id, eigen: EIGEN, versatzX: 0, versatzY: 0, zeile2: true, mitdrucken: MITDRUCKEN, groessen: {} }
 }
 
 /** Zwei Zeilen für kleine Etiketten: M4F7K2QXD3 → „M4F7K“ / „2QXD3“ */
@@ -53,6 +66,7 @@ export default function EtikettenDruck() {
   const [suche, setSuche] = useState('')
   const [auswahl, setAuswahl] = useState<Set<string> | null>(null)
   const [start, setStart] = useState(1)
+  const [freitext, setFreitext] = useState('')
   const [probedruck, setProbedruck] = useState(false)
   const [pdf, setPdf] = useState<{ url: string; name: string } | null>(null)
   const [laeuft, setLaeuft] = useState(false)
@@ -60,11 +74,14 @@ export default function EtikettenDruck() {
 
   useEffect(() => { try { localStorage.setItem(SPEICHER, JSON.stringify(e)) } catch { /* egal */ } }, [e])
   useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf.url) }, [pdf])
+  // Ohne Druckschrift (z. B. offline) zeigt die Voransicht geschätzte Umbrüche
+  const [messen, setMessen] = useState<Messen>()
+  useEffect(() => { druckschriftLaden().then((m) => setMessen(() => m), () => {}) }, [])
 
   const format = e.formatId === 'eigen' ? e.eigen : FORMATE.find((f) => f.id === e.formatId) ?? FORMATE[0]
   const jeBogen = format.spalten * format.zeilen
 
-  const firma = useAbfrage(() => supabase.from('firma').select('name, telefon, mandantencode, protokoll_sprache').single())
+  const firma = useAbfrage(() => supabase.from('firma').select('name, strasse, plz, ort, telefon, email, web, mandantencode, protokoll_sprache').single())
   const liste = useAbfrage(async () => ({ data: await seitenweise<EtikettZeile>((von, bis) => {
     let q = supabase.from('etikett')
       .select('id, anlage:anlage!etikett_anlage_fk(kunden_bezeichnung, objekt(id, name, endkunde(id, name)))')
@@ -92,24 +109,47 @@ export default function EtikettenDruck() {
   // Aufdruck in der Sprache der Protokolle (Einstellungen › Firmendaten), nicht der Oberfläche
   const druckSprache: Sprache = firma.daten?.protokoll_sprache === 'en' ? 'en' : 'de'
 
+  const art = melder ? 'melder' : 'anlage'
+  const mit = e.mitdrucken[art]
+  const ort = [firma.daten?.plz, firma.daten?.ort].filter(Boolean).join(' ')
+  const firmendaten: [keyof Mitdrucken, string, string | null | undefined][] = [
+    ['firma', t('Firmenname'), firma.daten?.name],
+    ['anschrift', t('Anschrift'), [firma.daten?.strasse, ort].filter(Boolean).join(', ')],
+    ['email', t('E-Mail'), firma.daten?.email],
+    ['web', t('Website'), firma.daten?.web],
+  ]
+  const groessen = { ...standardGroessen(format), ...e.groessen[format.id] }
+  const setzeGroesse = (x: Partial<Groessen>) => { setE({ ...e, groessen: { ...e.groessen, [format.id]: { ...groessen, ...x } } }); setPdf(null) }
+  const optionen: BogenOptionen = {
+    format, startPosition: start, versatzX: e.versatzX, versatzY: e.versatzY, probedruck, sprache: druckSprache,
+    firma: firma.daten?.name ?? '', telefon: firma.daten?.telefon, mandantencode: firma.daten?.mandantencode,
+    firmaGroesse: mit.firma ? groessen.firma : null, freitext, freitextGroesse: groessen.freitext, messen,
+    anschrift: mit.anschrift ? { strasse: firma.daten?.strasse, ort } : null, email: mit.email ? firma.daten?.email : null, web: mit.web ? firma.daten?.web : null,
+    angabenGroesse: groessen.angaben,
+  }
+  const melderEtikett = (c: string): Etikett => ({ id: c, anzeige: codeZeilen(c), hinweis: tIn(druckSprache, 'Melder-Code'), zeile2: null, qr: '' })
+  const ohneQr: Etikett[] = melder ? codes.map(melderEtikett) : zuDrucken.map((x) => ({
+    id: x.id, qr: '', zeile2: e.zeile2 && x.anlage ? [x.anlage.kunden_bezeichnung, x.anlage.objekt?.name].filter(Boolean).join(' · ') : null,
+  }))
+  const qrBild = (id: string) => QRCode.toDataURL((melder ? melderQrInhalt : qrInhalt)(adresse, id, firma.daten?.mandantencode), { margin: 1, errorCorrectionLevel: 'M', width: 300 })
+
+  // Voransicht: das erste Etikett, auf das nicht alles passt, sonst das erste gewählte, ohne Auswahl ein Beispiel
+  const zuVoll = ohneQr.find((x) => !etikettAufteilung(x, optionen).passt)
+  const muster = zuVoll ?? ohneQr[0] ?? (melder ? melderEtikett('M4F7K2QXD3') : { id: 'PK-0000427', qr: '' })
+  const gekuerzt = !etikettAufteilung(muster, optionen).passt
+  const [musterQr, setMusterQr] = useState('')
+  useEffect(() => {
+    let aktiv = true
+    qrBild(muster.id).then((x) => { if (aktiv) setMusterQr(x) }, () => { if (aktiv) setMusterQr('') })
+    return () => { aktiv = false }
+  }, [muster.id, adresse, melder, firma.daten?.mandantencode]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const erstellen = async () => {
     setLaeuft(true)
     setFehler('')
     try {
-      const daten = melder
-        ? await Promise.all(codes.map(async (c) => ({
-          id: c, anzeige: codeZeilen(c), hinweis: tIn(druckSprache, 'Melder-Code'), zeile2: null,
-          qr: await QRCode.toDataURL(melderQrInhalt(adresse, c, firma.daten?.mandantencode), { margin: 1, errorCorrectionLevel: 'M', width: 300 }),
-        })))
-        : await Promise.all(zuDrucken.map(async (x) => ({
-          id: x.id,
-          zeile2: e.zeile2 && x.anlage ? [x.anlage.kunden_bezeichnung, x.anlage.objekt?.name].filter(Boolean).join(' · ') : null,
-          qr: await QRCode.toDataURL(qrInhalt(adresse, x.id, firma.daten?.mandantencode), { margin: 1, errorCorrectionLevel: 'M', width: 300 }),
-        })))
-      const doc = bogenPdf(daten, {
-        format, startPosition: start, versatzX: e.versatzX, versatzY: e.versatzY, probedruck, sprache: druckSprache,
-        firma: firma.daten?.name ?? '', telefon: firma.daten?.telefon, mandantencode: firma.daten?.mandantencode,
-      })
+      const daten = await Promise.all(ohneQr.map(async (x) => ({ ...x, qr: await qrBild(x.id) })))
+      const doc = bogenPdf(daten, { ...optionen, messen: await druckschriftLaden().catch(() => undefined) })
       const [{ default: pdfMake }, { default: vfs }] = await Promise.all([import('pdfmake/build/pdfmake'), import('pdfmake/build/vfs_fonts')])
       pdfMake.addVirtualFileSystem(vfs)
       const blob = await pdfMake.createPdf(doc).getBlob()
@@ -231,8 +271,46 @@ export default function EtikettenDruck() {
       </section>
       )}
 
+      <section className="karte space-y-3 p-4" data-aufdruck>
+        <h2 className="font-semibold">{t('3. Aufdruck')}</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-3">
+            <fieldset className="space-y-1">
+              <legend className="text-sm font-medium">{t('Aus den Firmendaten mitdrucken')}</legend>
+              {firmendaten.map(([k, name, wert]) => (
+                <label key={k} className="flex items-center gap-2 font-normal">
+                  <input type="checkbox" checked={mit[k] && !!wert} disabled={!wert}
+                    onChange={(x) => { setE({ ...e, mitdrucken: { ...e.mitdrucken, [art]: { ...mit, [k]: x.target.checked } } }); setPdf(null) }} />
+                  <span>{name} <span className="text-slate-500">({wert || t('nicht hinterlegt')})</span></span>
+                </label>
+              ))}
+            </fieldset>
+            <div>
+              <label htmlFor="freitext">{t('Freitext (auf allen Etiketten)')}</label>
+              <textarea id="freitext" rows={3} maxLength={500} value={freitext} onChange={(x) => { setFreitext(x.target.value); setPdf(null) }} />
+            </div>
+            <div className="grid gap-3 lg:grid-cols-3">
+              {([['firma', t('Schriftgröße Firmenname'), mit.firma], ['freitext', t('Schriftgröße Freitext'), true],
+                ['angaben', t('Schriftgröße Kontaktdaten'), mit.anschrift || mit.email || mit.web]] as const).map(([k, name, aktiv]) => (
+                <div key={k}>
+                  <label htmlFor={`${k}-groesse`}>{name}</label>
+                  <Auswahl id={`${k}-groesse`} value={groessen[k]} disabled={!aktiv} onChange={(x) => setzeGroesse({ [k]: Number(x.target.value) })}>
+                    {SCHRIFTGROESSEN.map((g) => <option key={g} value={g}>{t('{n} pt', { n: g })}</option>)}
+                  </Auswahl>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{t('Voransicht (vergrößert)')}</p>
+            <EtikettVorschau etikett={{ ...muster, qr: musterQr }} optionen={optionen} beschriftung={t('Voransicht des Etiketts {id}', { id: muster.id })} />
+            {gekuerzt && <p role="status" className="rounded-md bg-amber-50 p-2 text-sm text-amber-900">{t('Der Text passt nicht ganz auf das Etikett und wird gekürzt gedruckt. Kleinere Schrift wählen, Text kürzen oder ein größeres Etikettenformat nehmen.')}</p>}
+          </div>
+        </div>
+      </section>
+
       <section className="karte space-y-3 p-4">
-        <h2 className="font-semibold">{t('3. Drucken')}</h2>
+        <h2 className="font-semibold">{t('4. Drucken')}</h2>
         <label className="flex items-center gap-2 font-normal"><input type="checkbox" checked={probedruck} onChange={(x) => { setProbedruck(x.target.checked); setPdf(null) }} /> {t('Probedruck mit Rahmen (auf Normalpapier)')}</label>
         <Fehler text={fehler} />
         <div className="flex flex-wrap items-center gap-3">
