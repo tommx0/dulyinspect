@@ -7,6 +7,36 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.102.0 – 2026-12-21
+
+File storage for every system, and replacing detectors by scan (2.101.0, not published separately).
+Two database migrations, applied automatically on the first start.
+
+**Files**
+
+- Every system has its own **files**: create folders, upload (up to 50 MB per file, also by drag and
+  drop), rename, move within the system, delete. Open an object and choose "Files" at the system.
+- Uploading a file with the same name adds a **new version**. Deleted files stay in the **trash** for
+  30 days.
+- **PDFs and images** open inside the app.
+- **Inspection reports** appear automatically in a fixed, read-only folder, including existing ones.
+- **Exports** of the detector tree (PDF, PNG) and the element list (Excel, CSV) are also stored in the
+  folder "Exports" of the system.
+- **Files as ZIP** for a system, an object or a customer, with readable folder names.
+- Only admins and planners can change files; inspectors can view and download. A network connection is
+  required. Executable files are rejected.
+- With encryption set up, contents and names are encrypted too.
+- Backups made in the app now contain these files and become larger.
+
+**Detectors**
+
+- **Replace a detector**: scan the old one, then the new one. The new detector takes over system, line
+  or apartment, number, type and location; the old one is decommissioned. Works during an inspection
+  as well, also offline.
+- Detector lists, the tree and exports can show active, decommissioned or all detectors.
+- Detectors of fire and intrusion alarm systems can carry an optional code. The import reads the
+  column "Code" there too.
+
 ## 2.100.1 – 2026-12-20
 
 The phone number on QR labels is now optional. No database migration.

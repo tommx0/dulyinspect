@@ -4,7 +4,7 @@
 import { ART_SCHLUESSEL, artDefinition, eigenschaftenListe, feldText, type ArtSchluessel, type Eigenschaften } from './anlagenarten'
 import { nurTueren, tb } from './begriffe'
 import { elementNaechste, istBestandArt } from './bestand'
-import { elementEinzahl, elementName, elementVergleich } from './elemente'
+import { elementEinzahl, elementName, elementVergleich, imAktivFilter, type AktivFilter } from './elemente'
 import { qrInhalt } from './etikett'
 import { melderQrInhalt } from './melderCode'
 import { anlageVergleich, nameVergleich } from './sortierung'
@@ -54,8 +54,10 @@ export interface Filter {
   objekte: readonly string[]
   /** Anlagenarten; leer = alle */
   arten: readonly string[]
-  /** auch inaktive Kunden und Objekte, stillgelegte Anlagen und Elemente */
+  /** auch inaktive Kunden und Objekte und stillgelegte Anlagen */
   inaktive: boolean
+  /** Melder, Leuchten …: aktive, stillgelegte (z. B. getauschte) oder alle */
+  elemente: AktivFilter
 }
 
 /** Für die QR-Codes: App-Adresse und Mandantencode der Instanz (wie auf den Etiketten). */
@@ -182,7 +184,7 @@ export function zeilenBauen(d: Daten, f: Filter, u: Umgebung): Zeile[] {
     (o) => o.endkunde_id)
   const anlagen = gruppieren(d.anlagen.filter((a) => (f.inaktive || a.status === 'aktiv')
     && (!artWahl.size || artWahl.has(a.anlagentyp?.anlagenart ?? ''))).sort(anlagenFolge), (a) => a.objekt_id)
-  const elemente = gruppieren(d.elemente.filter((e) => f.inaktive || e.aktiv).sort(elementVergleich), (e) => e.anlage_id)
+  const elemente = gruppieren(d.elemente.filter((e) => imAktivFilter(e, f.elemente)).sort(elementVergleich), (e) => e.anlage_id)
 
   const zeilen: Zeile[] = []
   for (const k of kunden) {

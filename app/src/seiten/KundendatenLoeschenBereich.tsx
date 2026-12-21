@@ -34,7 +34,7 @@ interface Bericht extends Omit<Ergebnis, 'dateien'> {
 /** Was im Bericht steht (Tabelle → Bezeichnung); Nebentabellen wie Revisionen zählen nur im Log */
 const bezeichnungen = (): [string, string][] => [
   ['endkunde', t('Kunden')], ['objekt', t('Objekte')], ['anlage', tb('Türen')], ['anlage_element', t('Elemente (Melder, Leuchten …)')],
-  ['anlage_faelligkeit', t('Fälligkeiten')], ['anlagenpruefung', t('Prüfungen')], ['mangel', t('Mängel')], ['foto', t('Fotos')],
+  ['anlage_faelligkeit', t('Fälligkeiten')], ['anlagenpruefung', t('Prüfungen')], ['mangel', t('Mängel')], ['foto', t('Fotos')], ['anlage_datei', t('Dateien der Anlagen')],
   ['protokoll', t('Protokolle')], ['checkliste', t('Checklisten')],
 ]
 
@@ -107,7 +107,7 @@ export function KundendatenLoeschenBereich() {
     <section className="karte space-y-3 p-4" data-kundendaten-loeschen>
       <h2 className="font-semibold">{t('Alle Kundendaten löschen')}</h2>
       <p className="text-sm text-slate-600">
-        {tb('Leert diese Instanz, z. B. nach einer Testphase oder vor der Übergabe an einen neuen Betreiber. Gelöscht werden alle Kunden, Objekte, Türen mit ihren Elementen (Melder, Leuchten …), Prüfungen, Mängel, Fälligkeiten und Protokolle sowie alle Fotos, Unterschriften und Protokoll-PDFs im Speicher.')}
+        {tb('Leert diese Instanz, z. B. nach einer Testphase oder vor der Übergabe an einen neuen Betreiber. Gelöscht werden alle Kunden, Objekte, Türen mit ihren Elementen (Melder, Leuchten …) und Dateien, Prüfungen, Mängel, Fälligkeiten und Protokolle sowie alle Fotos, Unterschriften und Protokoll-PDFs im Speicher.')}
       </p>
       <p className="text-sm text-slate-600">
         <strong>{t('Erhalten bleiben')}</strong> {tb('Benutzer, Einstellungen, Türtypen, Prüfarten und Etiketten. Die Etiketten werden von ihren Türen gelöst und sind danach wieder frei.')}

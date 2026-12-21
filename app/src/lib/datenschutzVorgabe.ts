@@ -16,7 +16,7 @@ const DE = (lizenz: boolean) => `# Das Wichtigste in Kürze
 Verantwortlich für die Datenverarbeitung ist das Unternehmen, das diese App einsetzt und Ihnen das Benutzerkonto eingerichtet hat. Name, Anschrift und Kontaktdaten stehen im Impressum, das unten auf jeder Seite verlinkt ist.
 
 # Wo die Daten liegen
-Datenbank, Benutzerkonten und Dateien (Fotos, Unterschriften, Protokolle) liegen auf dem Server, auf dem diese App läuft. Wo er steht, legt der Verantwortliche fest. Betreibt ein Dienstleister den Server, verarbeitet er die Daten im Auftrag des Verantwortlichen (Art. 28 DSGVO). Welche Dienstleister das sind, erfahren Sie beim Verantwortlichen.
+Datenbank, Benutzerkonten und Dateien (Fotos, Unterschriften, Protokolle, Unterlagen der Anlagen) liegen auf dem Server, auf dem diese App läuft. Wo er steht, legt der Verantwortliche fest. Betreibt ein Dienstleister den Server, verarbeitet er die Daten im Auftrag des Verantwortlichen (Art. 28 DSGVO). Welche Dienstleister das sind, erfahren Sie beim Verantwortlichen.
 
 # Welche Daten verarbeitet werden
 - Aufruf der App: Ihr Browser überträgt technisch notwendige Verbindungsdaten an den Server, zum Beispiel IP-Adresse, Zeitpunkt und Browserkennung.
@@ -71,7 +71,7 @@ const EN = (lizenz: boolean) => `# Key points
 The controller responsible for data processing is the company that uses this app and set up your user account. Its name, address and contact details are in the legal notice, which is linked at the bottom of every page.
 
 # Where the data is stored
-The database, user accounts and files (photos, signatures, reports) are stored on the server this app runs on. The controller decides where it is located. If a service provider operates the server, it processes the data on behalf of the controller (Art. 28 GDPR). The controller can tell you which service providers are involved.
+The database, user accounts and files (photos, signatures, reports, system documents) are stored on the server this app runs on. The controller decides where it is located. If a service provider operates the server, it processes the data on behalf of the controller (Art. 28 GDPR). The controller can tell you which service providers are involved.
 
 # Which data is processed
 - Opening the app: your browser sends technically necessary connection data to the server, such as IP address, time and browser identification.

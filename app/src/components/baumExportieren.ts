@@ -6,7 +6,6 @@ import { createElement } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { baumLayout, pngFaktor, pngLayout, seitenHoehe, seiteSvg, type BaumDaten } from '../lib/baumExport'
-import { herunterladen } from '../lib/csv'
 import { t } from '../lib/sprache'
 import { bereinigt } from '../protokoll/pdfDoc'
 
@@ -52,16 +51,16 @@ async function svgAlsPng(svg: string, breite: number, hoehe: number): Promise<Bl
   return blob
 }
 
-/** Exportieren und herunterladen; sehr große Anlagen ergeben mehrere PNG in einer ZIP-Datei. */
-export async function baumExportieren(d: BaumDaten, format: 'pdf' | 'png', name: string): Promise<void> {
-  if (format === 'pdf') return herunterladen(await pdf(d), `${name}.pdf`, 'application/pdf')
+/** Exportdatei erzeugen; sehr große Anlagen ergeben mehrere PNG in einer ZIP-Datei. */
+export async function baumExportieren(d: BaumDaten, format: 'pdf' | 'png', name: string): Promise<File> {
+  if (format === 'pdf') return new File([await pdf(d)], `${name}.pdf`, { type: 'application/pdf' })
   const l = pngLayout(d)
   const bilder: Blob[] = []
   for (let i = 0; i < l.seiten.length; i++) {
     bilder.push(await svgAlsPng(seiteSvg(d, l, i, { schrift: "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif", fuss }), l.mass.breite, seitenHoehe(l, i)))
   }
-  if (bilder.length === 1) return herunterladen(bilder[0], `${name}.png`, 'image/png')
+  if (bilder.length === 1) return new File([bilder[0]], `${name}.png`, { type: 'image/png' })
   const dateien: Record<string, Uint8Array> = {}
   for (const [i, b] of bilder.entries()) dateien[`${name}_${i + 1}.png`] = new Uint8Array(await b.arrayBuffer())
-  herunterladen(zipSync(dateien, { level: 0 }) as Uint8Array<ArrayBuffer>, `${name}_PNG.zip`, 'application/zip')
+  return new File([zipSync(dateien, { level: 0 }) as Uint8Array<ArrayBuffer>], `${name}_PNG.zip`, { type: 'application/zip' })
 }

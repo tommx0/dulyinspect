@@ -8,10 +8,11 @@ import {
   DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
   type Announcements, type CollisionDetection, type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core'
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Pencil, Plus, Trash2, Undo2, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Pencil, Plus, Trash2, Undo2, X, type LucideIcon } from 'lucide-react'
 import type { ElementDefinition } from '../lib/anlagenarten'
 import { baumAeste, naechsterGruppenName, nummerBeimVerschieben, nummernZumAnhaengen, type Ast } from '../lib/elementBaum'
-import { nummernText, schreibweiseAngleichen } from '../lib/elemente'
+import { nummernText, schreibweiseAngleichen, type AktivFilter } from '../lib/elemente'
+import { nachfolgerJe } from '../lib/elementTausch'
 import { demoKnopf } from '../lib/demo'
 import { t } from '../lib/sprache'
 import { fehlertext, supabase, type Zeile } from '../lib/supabase'
@@ -39,7 +40,7 @@ const hinweise: Announcements = {
   onDragCancel: () => t('Abgebrochen.'),
 }
 
-export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppen, mangelJe, stillgelegte, istAdmin, onBearbeiten, onGeaendert }: {
+export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppen, mangelJe, filter, istAdmin, onBearbeiten, onTauschen, onGeaendert }: {
   def: ElementDefinition
   anlageId: string
   anlagenart: string | null | undefined
@@ -48,10 +49,12 @@ export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppe
   elemente: Element[]
   gruppen: Gruppe[]
   mangelJe: Map<string, { stufe: number; status: string; beschreibung: string }>
-  stillgelegte: boolean
+  filter: AktivFilter
   istAdmin: boolean
   /** Alle Felder im Dialog der Seite bearbeiten */
   onBearbeiten: (e: Element) => void
+  /** „Melder tauschen“ für dieses Element öffnen (nur bei Arten, die es anbieten) */
+  onTauschen?: (e: Element) => void
   /** Nach jeder Änderung: Elemente und Gruppen neu laden */
   onGeaendert: () => void
 }) {
@@ -83,7 +86,8 @@ export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppe
     return () => clearTimeout(z)
   }, [aktion])
 
-  const aeste = useMemo(() => baumAeste(gruppen.map((g) => g.name), elemente, stillgelegte), [gruppen, elemente, stillgelegte])
+  const aeste = useMemo(() => baumAeste(gruppen.map((g) => g.name), elemente, filter), [gruppen, elemente, filter])
+  const ersatz = useMemo(() => nachfolgerJe(elemente), [elemente])
   const aktive = useMemo(() => elemente.filter((e) => e.aktiv), [elemente])
   const artIndex = useMemo(() => new Map(def.arten.map((a, i) => [a.schluessel, i])), [def.arten])
   const farbe = (schluessel: string | null) => elementFarbe(schluessel, artIndex.get(schluessel ?? '') ?? null)
@@ -151,11 +155,11 @@ export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppe
     const geloescht = istAdmin ? await supabase.from('anlage_element').delete().eq('id', e.id) : null
     setAuswahl(nachbar && nachbar.id !== e.id ? { art: 'element', id: nachbar.id } : { art: 'gruppe', name: e.gruppe ?? null })
     if (geloescht && !geloescht.error) {
-      const { id, anlage_id, gruppe, nummer, elementart, ort, typ, code, eigenschaften, aktiv } = e
+      const { id, anlage_id, gruppe, nummer, elementart, ort, typ, code, eigenschaften, aktiv, ersetzt_id } = e
       return {
         text: t('{element} gelöscht.', { element: elementText(e) }),
         rueckgaengig: async () => {
-          const r = await supabase.from('anlage_element').insert({ id, anlage_id, gruppe, nummer, elementart, ort, typ, code, eigenschaften, aktiv })
+          const r = await supabase.from('anlage_element').insert({ id, anlage_id, gruppe, nummer, elementart, ort, typ, code, eigenschaften, aktiv, ersetzt_id })
           if (r.error) throw r.error
         },
       }
@@ -408,7 +412,8 @@ export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppe
           {gewaehlt ? (
             <ElementTafel key={gewaehlt.id + gewaehlt.nummer + (gewaehlt.ort ?? '') + (gewaehlt.elementart ?? '')} e={gewaehlt} def={def} k={zustand}
               mangel={mangelJe.get(gewaehlt.id)} elementText={elementText(gewaehlt)}
-              onAendern={(feld, wert) => aendern(gewaehlt, feld, wert)} onBearbeiten={() => onBearbeiten(gewaehlt)} onEntfernen={() => void entfernen(gewaehlt)} />
+              onAendern={(feld, wert) => aendern(gewaehlt, feld, wert)} onBearbeiten={() => onBearbeiten(gewaehlt)} onEntfernen={() => void entfernen(gewaehlt)}
+              onTauschen={onTauschen && (() => onTauschen(gewaehlt))} getauschtAm={ersatz.get(gewaehlt.id)?.erstellt_am} />
           ) : auswahl?.art === 'gruppe' && aeste.some((a) => a.name === auswahl.name) ? (
             <GruppeTafel ast={aeste.find((a) => a.name === auswahl.name)!} k={zustand} istAdmin={istAdmin}
               onLoeschen={() => auswahl.name !== null && void gruppeLoeschen(auswahl.name)} />
@@ -643,7 +648,7 @@ function NeueGruppe({ vorschlag, gruppeName, gesperrt, onAnlegen }: { vorschlag:
 }
 
 /** Seitenleiste für ein Element: Nummer, Art und Ort direkt ändern (Enter oder Feld verlassen speichert). */
-function ElementTafel({ e, def, k, mangel, elementText, onAendern, onBearbeiten, onEntfernen }: {
+function ElementTafel({ e, def, k, mangel, elementText, onAendern, onBearbeiten, onEntfernen, onTauschen, getauschtAm }: {
   e: Element
   def: ElementDefinition
   k: BaumKontext
@@ -652,6 +657,9 @@ function ElementTafel({ e, def, k, mangel, elementText, onAendern, onBearbeiten,
   onAendern: (feld: 'nummer' | 'ort' | 'elementart', wert: string) => void
   onBearbeiten: () => void
   onEntfernen: () => void
+  onTauschen?: () => void
+  /** Stillgelegt durch einen Tausch: Tag, an dem der neue an diese Stelle kam */
+  getauschtAm?: string
 }) {
   const f = k.farbe(e.elementart)
   const enter = (ev: ReactKeyboardEvent<HTMLInputElement>) => { if (ev.key === 'Enter') ev.currentTarget.blur() }
@@ -662,6 +670,7 @@ function ElementTafel({ e, def, k, mangel, elementText, onAendern, onBearbeiten,
         <div className="min-w-0">
           <h3 className="truncate font-semibold leading-tight">{k.einzahl} {e.nummer}</h3>
           <p className="truncate text-xs text-slate-500">{k.astText(e.gruppe ?? null)}{!e.aktiv && ` · ${t('stillgelegt')}`}</p>
+          {getauschtAm && <p className="text-xs text-slate-500">{t('getauscht am {datum}', { datum: datum(getauschtAm) })}</p>}
         </div>
       </div>
       {mangel && (
@@ -687,6 +696,11 @@ function ElementTafel({ e, def, k, mangel, elementText, onAendern, onBearbeiten,
         {e.zuletzt_geprueft_am && letzteUebernahme(e)?.tag === e.zuletzt_geprueft_am && ` (${t('übernommen: {quelle}', { quelle: letzteUebernahme(e)!.quelle })})`}</p>
       <div className="flex flex-wrap gap-2 pt-1">
         <button type="button" className="btn-sekundaer !px-3 !py-1.5" onClick={onBearbeiten}><Pencil className="size-4" aria-hidden />{t('Alle Felder …')}</button>
+        {e.aktiv && onTauschen && (
+          <button type="button" className="btn-sekundaer !px-3 !py-1.5" disabled={k.gesperrt || k.beschaeftigt} onClick={onTauschen}>
+            <ArrowLeftRight className="size-4" aria-hidden />{t('Tauschen …')}
+          </button>
+        )}
         {e.aktiv && (
           <button type="button" className="btn-sekundaer !px-3 !py-1.5 text-red-700" disabled={k.gesperrt || k.beschaeftigt} onClick={onEntfernen} title={t('Taste Entf')}>
             <Trash2 className="size-4" aria-hidden />{t('Entfernen')}

@@ -3,11 +3,14 @@ import { createElement, useState } from 'react'
 import { FileImage, FileText } from 'lucide-react'
 import type { ElementDefinition } from '../lib/anlagenarten'
 import { exportDateiname, type BaumDaten, type ExportLegende } from '../lib/baumExport'
+import { herunterladen } from '../lib/csv'
 import { baumAeste } from '../lib/elementBaum'
+import type { AktivFilter } from '../lib/elemente'
 import { gebietsschema, t } from '../lib/sprache'
 import { fehlertext, type Zeile } from '../lib/supabase'
 import { elementFarbe, elementSymbol, OHNE_SYMBOL } from './elementSymbole'
 import { artKachel } from './Symbole'
+import { useExportAblage } from './useExportAblage'
 
 type Element = Zeile<'anlage_element'>
 
@@ -25,7 +28,7 @@ interface Angaben {
   elemente: Element[]
   gruppen: string[]
   mangelJe: Map<string, { stufe: number }>
-  stillgelegte: boolean
+  filter: AktivFilter
 }
 
 type SymbolInhalt = (symbol: typeof OHNE_SYMBOL) => string
@@ -40,7 +43,7 @@ function baumDaten(a: Angaben, jetzt: Date, inhalt: SymbolInhalt): BaumDaten {
     if (!symbole.has(art)) { const s = elementSymbol(art, a.anlagenart); symbole.set(art, s && inhalt(s)) }
     return symbole.get(art)!
   }
-  const aeste = baumAeste(a.gruppen, a.elemente, a.stillgelegte)
+  const aeste = baumAeste(a.gruppen, a.elemente, a.filter)
   const gezeigt = aeste.flatMap((x) => x.elemente)
   const aktive = a.elemente.filter((e) => e.aktiv).length
   const gruppen = aeste.filter((x) => x.name !== null).length
@@ -91,7 +94,8 @@ function heute() {
   return { jetzt, tag: [jetzt.getFullYear(), jetzt.getMonth() + 1, jetzt.getDate()].map((n) => String(n).padStart(2, '0')).join('-') }
 }
 
-export function BaumExport({ disabled, ...angaben }: Angaben & { disabled?: boolean }) {
+export function BaumExport({ disabled, anlageId, ...angaben }: Angaben & { anlageId: string; disabled?: boolean }) {
+  const { ablegen, hinweis } = useExportAblage(anlageId)
   const [laeuft, setLaeuft] = useState<'pdf' | 'png' | null>(null)
   const [fehler, setFehler] = useState('')
   const exportieren = async (format: 'pdf' | 'png') => {
@@ -101,7 +105,10 @@ export function BaumExport({ disabled, ...angaben }: Angaben & { disabled?: bool
       const { baumExportieren, symbolInhalt } = await import('./baumExportieren')
       const { jetzt, tag } = heute()
       const name = exportDateiname([t('Baum'), t(angaben.def.mehrzahl), angaben.kurz, angaben.objekt], tag)
-      await baumExportieren(baumDaten(angaben, jetzt, symbolInhalt), format, name)
+      const datei = await baumExportieren(baumDaten(angaben, jetzt, symbolInhalt), format, name)
+      herunterladen(datei, datei.name, datei.type)
+      // In der Ablage ohne Datum im Namen: der nächste Export wird so zur neuen Fassung
+      await ablegen(new File([datei], datei.name.replace(`_${tag}`, ''), { type: datei.type }))
     } catch (e) {
       setFehler(t('Export nicht möglich: {grund}', { grund: fehlertext(e) }))
     } finally {
@@ -116,6 +123,7 @@ export function BaumExport({ disabled, ...angaben }: Angaben & { disabled?: bool
         </button>
       ))}
       {fehler && <p role="alert" className="basis-full text-sm text-red-700">{fehler}</p>}
+      {hinweis}
     </div>
   )
 }

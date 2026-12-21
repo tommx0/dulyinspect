@@ -4,6 +4,7 @@ import { useParams } from 'react-router'
 import { useAuth } from '../auth'
 import { bestaetigen } from '../components/Bestaetigung'
 import { DateiKnoepfe } from '../components/DateiKnoepfe'
+import { useExportAblage } from '../components/useExportAblage'
 import { BaumExport } from '../components/BaumExport'
 import { ElementBaum } from '../components/ElementBaum'
 import { eigenschaftenAusWerten, eigenschaftenStart, ersteFreieKnopf, eigenschaftFelder, typAusWerten, typFelder, typStart, vorgabeAusWerten, vorgabeFelder } from '../components/elementFelder'
@@ -11,13 +12,16 @@ import { Formular, type FeldDef } from '../components/Formular'
 import { useGruppeAuswahl } from '../components/GruppeAuswahl'
 import { GruppenVerwalten } from '../components/GruppenVerwalten'
 import { StandUebernehmen } from '../components/StandUebernehmen'
+import { MelderTausch } from '../components/MelderTausch'
+import { nachfolger, nachfolgerJe, type TauschNeu } from '../lib/elementTausch'
+import { codeBeimServer } from '../offline/aktionen'
 import { letzteUebernahme, uebernahmePruefarten } from '../lib/standUebernahme'
 import { Auswahl } from '../components/Auswahl'
 import { Badge, datum, Dialog, Fehler, Laden, Leer, Seite } from '../components/ui'
 import { istBestandArt } from '../lib/bestand'
 import { artDefinition, feldText, type Eigenschaften } from '../lib/anlagenarten'
 import { austauschMonat, austauschStatus } from '../lib/austausch'
-import { elementVergleich, freieNummern, gruppenListe, nummernReihe, nummernText, typenVorhanden } from '../lib/elemente'
+import { elementVergleich, freieNummern, gruppenListe, imAktivFilter, nummernReihe, nummernText, typenVorhanden, type AktivFilter } from '../lib/elemente'
 import { herstellercodeNormalisieren } from '../lib/herstellercode'
 import { codeAnzeige, melderCodeLesen } from '../lib/melderCode'
 import { entschluesselt } from '../lib/entschluesselt'
@@ -39,7 +43,8 @@ export default function AnlageElemente() {
   const [importDatei, setImportDatei] = useState<{ name: string; zeilen: ElementZeile[] } | null>(null)
   const [meldung, setMeldung] = useState('')
   const [fehler, setFehler] = useState('')
-  const [stillgelegte, setStillgelegte] = useState(false)
+  const [filter, setFilter] = useState<AktivFilter>('aktiv')
+  const [tausch, setTausch] = useState<Element | 'scan' | null>(null)
   const [mehrere, setMehrere] = useState(false)
   const [uebernehmen, setUebernehmen] = useState(false)
   const [importPruefartWahl, setImportPruefart] = useState('')
@@ -47,6 +52,7 @@ export default function AnlageElemente() {
   const [ansicht, setAnsichtZustand] = useState<'baum' | 'liste'>(() => (localStorage.getItem('ansicht:elemente') === 'liste' ? 'liste' : 'baum'))
   const setAnsicht = (a: 'baum' | 'liste') => { localStorage.setItem('ansicht:elemente', a); setAnsichtZustand(a) }
 
+  const exportAblage = useExportAblage(id)
   const anlage = useAbfrage(() => entschluesselt('anlage', supabase.from('anlage')
     .select('id, etikett_id, kunden_bezeichnung, objekt_id, anlagentyp_id, objekt(id, name, endkunde(id, name)), anlagentyp(name, anlagenart)').eq('id', id).single()), [id])
   // Seitenweise: der Server liefert höchstens 1000 Zeilen auf einmal, Liste und Baum (auch im Export) sollen vollständig sein
@@ -61,8 +67,9 @@ export default function AnlageElemente() {
   const typId = anlage.daten?.anlagentyp_id
   const pruefarten = useAbfrage(() => supabase.from('pruefart').select('id, name, elemente, intervall_monate, elemente_zyklus_monate, reihenfolge')
     .eq('anlagentyp_id', typId ?? '00000000-0000-0000-0000-000000000000').eq('aktiv', true), [typId])
-  const liste = useMemo(() => ((elemente.daten ?? []) as Element[]).filter((e) => stillgelegte || e.aktiv).sort(elementVergleich),
-    [elemente.daten, stillgelegte])
+  const liste = useMemo(() => ((elemente.daten ?? []) as Element[]).filter((e) => imAktivFilter(e, filter)).sort(elementVergleich),
+    [elemente.daten, filter])
+  const ersatz = useMemo(() => nachfolgerJe((elemente.daten ?? []) as Element[]), [elemente.daten])
   // Typen / Hersteller, die in der Anlage schon vorkommen: Auswahl beim Erfassen (bei Rauchwarnmeldern ist die Anlage das Objekt)
   const typen = useMemo(() => typenVorhanden((elemente.daten ?? []) as Element[]), [elemente.daten])
   // Gruppen (Wohnungen / Bereiche …): vorab angelegte und von Elementen verwendete, Auswahl beim Erfassen
@@ -98,6 +105,7 @@ export default function AnlageElemente() {
   const baumTitel = [a.etikett_id, a.kunden_bezeichnung].filter(Boolean).join(' · ') || a.anlagentyp?.name || t('Anlage')
   const aktive = ((elemente.daten ?? []) as Element[]).filter((e) => e.aktiv)
   const ortText = def.ort ?? 'Ort'
+  const mitAustausch = def.felder.some((f) => f.schluessel === 'austausch')
   const ortName = t(ortText)
 
   const felder = (w: Record<string, unknown>): FeldDef[] => [
@@ -130,6 +138,23 @@ export default function AnlageElemente() {
         : t('{element} {nummer} gibt es in diesem {gruppe} schon.', { element: einzahl, nummer: zeile.nummer, gruppe: gruppeName })
     }
     setDialog(null)
+    neuLaden()
+  }
+
+  /** Der neue Melder nennt den alten (ersetzt_id); die Datenbank legt ihn in derselben Transaktion still */
+  const tauschen = async (alt: Element, neu: TauschNeu, mangelBehoben: boolean) => {
+    const { error } = await supabase.from('anlage_element').insert(nachfolger(alt, neu, def))
+    if (error) {
+      if (error.code !== '23505') return tMeldung(fehlertext(error))
+      neuLaden()
+      return error.message.includes('anlage_element_code') ? t('Dieser Code gehört schon zu einem anderen aktiven Element.') : t('Dieser Melder ist schon stillgelegt.')
+    }
+    if (mangelBehoben) {
+      const r = await supabase.from('mangel').update({ status: 'behoben', behoben_am: new Date().toISOString(), behoben_notiz: t('Melder getauscht') }).eq('element_id', alt.id).eq('status', 'offen')
+      if (r.error) setFehler(t('Der Melder ist getauscht, der Mangel ließ sich aber nicht als behoben melden: {grund}', { grund: fehlertext(r.error) }))
+      maengel.neuLaden()
+    }
+    setMeldung('')
     neuLaden()
   }
 
@@ -246,8 +271,17 @@ export default function AnlageElemente() {
   const standArten = uebernahmePruefarten(pruefarten.daten ?? [])
   const importPruefart = importPruefartWahl || standArten.vorgabe?.id || ''
 
+  const filterWahl = (
+    <Auswahl className="mt-0 w-auto" value={filter} onChange={(e) => setFilter(e.target.value as AktivFilter)} aria-label={t('{elemente} anzeigen', { elemente: mehrzahl })}>
+      <option value="aktiv">{t('aktive {elemente}', { elemente: mehrzahl })}</option>
+      <option value="stillgelegt">{t('stillgelegte {elemente}', { elemente: mehrzahl })}</option>
+      <option value="alle">{t('aktive und stillgelegte')}</option>
+    </Auswahl>
+  )
+
   return (
     <Seite titel={titel} zurueck={zurueck} aktionen={<>
+      {def.tausch && aktive.length > 0 && <button className="btn-sekundaer" {...demoKnopf()} onClick={() => setTausch('scan')}>{t('{element} tauschen …', { element: einzahl })}</button>}
       {istAdmin && <button className="btn-sekundaer" {...demoKnopf()} onClick={() => setUebernehmen(true)}>{t('Prüfstand übernehmen …')}</button>}
       <button className="btn-sekundaer" onClick={() => setMehrere(true)}>{t('Mehrere {elemente} anlegen …', { elemente: mehrzahl })}</button>
       <button className="btn-primaer" {...demoKnopf()} onClick={() => setDialog('neu')}>+ {einzahl}</button>
@@ -266,20 +300,18 @@ export default function AnlageElemente() {
         </div>
         {ansicht === 'baum' && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <label className="flex items-center gap-2 font-normal">
-              <input type="checkbox" checked={stillgelegte} onChange={(e) => setStillgelegte(e.target.checked)} /> {t('stillgelegte zeigen')}
-            </label>
-            <BaumExport def={def} anlagenart={a.anlagentyp?.anlagenart} titel={baumTitel} typ={a.anlagentyp?.name} kurz={a.etikett_id ?? a.kunden_bezeichnung}
+            {filterWahl}
+            <BaumExport anlageId={id} def={def} anlagenart={a.anlagentyp?.anlagenart} titel={baumTitel} typ={a.anlagentyp?.name} kurz={a.etikett_id ?? a.kunden_bezeichnung}
               kunde={a.objekt?.endkunde?.name} objekt={a.objekt?.name} elemente={(elemente.daten ?? []) as Element[]} gruppen={(gruppen.daten ?? []).map((g) => g.name)}
-              mangelJe={mangelJe} stillgelegte={stillgelegte} disabled={!elemente.daten || !gruppen.daten || !maengel.daten || (liste.length === 0 && gruppen.daten.length === 0)} />
+              mangelJe={mangelJe} filter={filter} disabled={!elemente.daten || !gruppen.daten || !maengel.daten || (liste.length === 0 && gruppen.daten.length === 0)} />
           </div>
         )}
       </div>
 
       {ansicht === 'baum' && (elemente.laedt && !elemente.daten ? <Laden /> : (
         <ElementBaum def={def} anlageId={id} anlagenart={a.anlagentyp?.anlagenart} titel={baumTitel}
-          elemente={(elemente.daten ?? []) as Element[]} gruppen={gruppen.daten ?? []} mangelJe={mangelJe} stillgelegte={stillgelegte} istAdmin={istAdmin}
-          onBearbeiten={(e) => setDialog(e)} onGeaendert={() => { setMeldung(''); neuLaden() }} />
+          elemente={(elemente.daten ?? []) as Element[]} gruppen={gruppen.daten ?? []} mangelJe={mangelJe} filter={filter} istAdmin={istAdmin}
+          onBearbeiten={(e) => setDialog(e)} onTauschen={def.tausch ? (e) => setTausch(e) : undefined} onGeaendert={() => { setMeldung(''); neuLaden() }} />
       ))}
 
       {ansicht === 'liste' && <GruppenVerwalten def={def} anlageId={id} gruppen={gruppen.daten ?? []} aktive={aktive} istAdmin={istAdmin} auswahl={gruppeAuswahl}
@@ -322,16 +354,15 @@ export default function AnlageElemente() {
 
       {ansicht === 'liste' && <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-2 font-normal">
-          <input type="checkbox" checked={stillgelegte} onChange={(e) => setStillgelegte(e.target.checked)} /> {t('stillgelegte zeigen')}
-        </label>
-        <DateiKnoepfe art="export" name={dateiName} blattName={def.mehrzahl} zeilen={exportZeilen} disabled={liste.length === 0} />
+        {filterWahl}
+        <DateiKnoepfe art="export" name={dateiName} blattName={def.mehrzahl} zeilen={exportZeilen} disabled={liste.length === 0} onDatei={(d) => void exportAblage.ablegen(d)} />
+        {exportAblage.hinweis}
       </div>
-      {elemente.laedt && !elemente.daten ? <Laden /> : liste.length === 0 ? <Leer>{t('Noch keine {elemente} erfasst.', { elemente: mehrzahl })}</Leer> : (
+      {elemente.laedt && !elemente.daten ? <Laden /> : liste.length === 0 ? <Leer>{filter === 'stillgelegt' ? t('Keine stillgelegten {elemente}.', { elemente: mehrzahl }) : t('Noch keine {elemente} erfasst.', { elemente: mehrzahl })}</Leer> : (
         <div className="karte overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>{[gruppeName, t('Nummer'), t('Art'), ortName, t('Typ'), ...(def.codes ? ['Code', t('Austausch')] : []), t('Zuletzt geprüft')].map((k) => <th key={k} className="px-3 py-2 font-medium">{k}</th>)}</tr>
+              <tr>{[gruppeName, t('Nummer'), t('Art'), ortName, t('Typ'), ...(def.codes ? ['Code'] : []), ...(mitAustausch ? [t('Austausch')] : []), t('Zuletzt geprüft')].map((k) => <th key={k} className="px-3 py-2 font-medium">{k}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {liste.map((e, i) => {
@@ -340,13 +371,14 @@ export default function AnlageElemente() {
                   <tr key={e.id} onClick={() => setDialog(e)} className={`cursor-pointer hover:bg-slate-50 ${e.aktiv ? '' : 'text-slate-400'} ${neueGruppe ? 'border-t-2 border-slate-200' : ''}`}>
                     <td className="px-3 py-2">{e.gruppe ?? '–'}</td>
                     <td className="px-3 py-2 font-medium">{e.nummer} {!e.aktiv && <Badge>{t('stillgelegt')}</Badge>}
+                      {ersatz.has(e.id) && <div className="text-xs font-normal">{t('getauscht am {datum}', { datum: datum(ersatz.get(e.id)!.erstellt_am) })}</div>}
                       {mangelJe.has(e.id) && <span title={t('{beschreibung} (seit {datum})', { beschreibung: mangelJe.get(e.id)!.beschreibung, datum: datum(mangelJe.get(e.id)!.erstellt_am) })}>
                         {' '}<Badge farbe={mangelJe.get(e.id)!.stufe >= 3 ? 'rot' : 'gelb'}>{mangelJe.get(e.id)!.status === 'behoben' ? t('Mangel behoben gemeldet') : t('Mangel offen')}</Badge></span>}</td>
                     <td className="px-3 py-2">{t(def.arten.find((x) => x.schluessel === e.elementart)?.name ?? '–')}</td>
                     <td className="px-3 py-2">{e.ort ?? '–'}</td>
                     <td className="px-3 py-2">{e.typ ?? '–'}</td>
-                    {def.codes && <td className="px-3 py-2 font-mono text-xs">{e.code ? codeAnzeige(e.code) : <Badge farbe="gelb">{t('ohne Code')}</Badge>}</td>}
-                    {def.codes && <td className="whitespace-nowrap px-3 py-2"><AustauschZelle datum={(e.eigenschaften as Eigenschaften).austausch} aktiv={e.aktiv} /></td>}
+                    {def.codes && <td className="px-3 py-2 font-mono text-xs">{e.code ? codeAnzeige(e.code) : def.codesFreiwillig ? '–' : <Badge farbe="gelb">{t('ohne Code')}</Badge>}</td>}
+                    {mitAustausch && <td className="whitespace-nowrap px-3 py-2"><AustauschZelle datum={(e.eigenschaften as Eigenschaften).austausch} aktiv={e.aktiv} /></td>}
                     <td className="px-3 py-2">{e.zuletzt_geprueft_am ? datum(e.zuletzt_geprueft_am) : <Badge farbe="gelb">{t('noch nie')}</Badge>}
                       {letzteUebernahme(e)?.tag === e.zuletzt_geprueft_am && <span title={letzteUebernahme(e)!.quelle}> <Badge farbe="blau">{t('übernommen')}</Badge></span>}</td>
                   </tr>
@@ -370,6 +402,13 @@ export default function AnlageElemente() {
         )}
       </Dialog>
 
+      <Dialog offen={tausch !== null} titel={t('{element} tauschen', { element: einzahl })} onSchliessen={() => setTausch(null)}>
+        {tausch && (
+          <MelderTausch def={def} elemente={(elemente.daten ?? []) as Element[]} start={tausch === 'scan' ? undefined : tausch} sucheCode={codeBeimServer}
+            mangel={(e) => { const m = mangelJe.get(e.id); return m?.status === 'offen' ? m.beschreibung : undefined }}
+            onTauschen={tauschen} onFertig={() => setTausch(null)} />
+        )}
+      </Dialog>
       <Dialog offen={dialog !== null} titel={dialog === 'neu' ? t('{element} erfassen', { element: einzahl }) : t('{element} bearbeiten', { element: einzahl })} onSchliessen={() => setDialog(null)}>
         {dialog && (
           <Formular key={dialog === 'neu' ? 'neu' : dialog.id} felder={felder} onAbbrechen={() => setDialog(null)} onSpeichern={speichern}

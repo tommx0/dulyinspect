@@ -5,8 +5,8 @@ export {
   type EntschluesselnOptionen, type LeseFehler, type NichtLesbarGrund, type Quelle,
 } from './werte'
 export {
-  DateiNichtLesbar, GEHEIM_TYP, dateiCacheLeeren, dateiEntschluesseln, dateiVerschluesseln, holen, holenUrl, hochladen, istDateiNichtLesbar,
-  istVerschluesselterPfad, pfadKennung, speicherPfad, ursprungsTyp,
+  DateiNichtLesbar, GEHEIM_TYP, dateiCacheLeeren, dateiEntschluesseln, dateiVerschluesseln, holen, holenOhneSpeicher, holenUrl, hochladen, istDateiNichtLesbar,
+  istVerschluesselterPfad, pfadBasis, pfadKennung, speicherPfad, ursprungsTyp,
 } from './dateien'
 export {
   FRIST_MS, FalscheInstanzFehler, GesperrtFehler, NichtPruefbarFehler, STICHTAG, SchluesselFehler, WARNUNG_MS, aktuellerZustand, appGesperrt,

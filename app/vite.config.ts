@@ -125,6 +125,32 @@ function sicherheitsKontakt(appAdresse: string | undefined, kontakt: string | un
   }
 }
 
+/**
+ * Beiwerk der PDF-Ansicht (src/components/PdfAnsicht.tsx), das pdf.js zur Laufzeit nachlädt: Entpacker für JPEG 2000 und JBIG2
+ * (gescannte Pläne) in der Fassung ohne WebAssembly, weil die CSP es nicht erlaubt, und die Standardschriften.
+ */
+function pdfBeiwerk(): Plugin {
+  const quelle = 'node_modules/pdfjs-dist'
+  const liste = [
+    ...['jbig2_nowasm_fallback.js', 'openjpeg_nowasm_fallback.js', 'LICENSE_JBIG2', 'LICENSE_OPENJPEG', 'LICENSE_PDFJS_JBIG2', 'LICENSE_PDFJS_OPENJPEG'].map((d) => `wasm/${d}`),
+    ...readdirSync(`${quelle}/standard_fonts`).map((d) => `standard_fonts/${d}`),
+  ]
+  return {
+    name: 'pdf-beiwerk',
+    configureServer(server) {
+      server.middlewares.use('/pdfjs/', (req, res, weiter) => {
+        const d = (req.url ?? '').replace(/^\//, '').split('?')[0]
+        if (!liste.includes(d)) return weiter()
+        res.setHeader('Content-Type', d.endsWith('.js') ? 'text/javascript' : 'application/octet-stream')
+        res.end(readFileSync(`${quelle}/${d}`))
+      })
+    },
+    generateBundle() {
+      for (const d of liste) this.emitFile({ type: 'asset', fileName: `pdfjs/${d}`, source: readFileSync(`${quelle}/${d}`) })
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   // App-Name je Kunde als Build-Variable (deploybase); Standard „DulyInspect“
@@ -140,6 +166,7 @@ export default defineConfig(({ mode }) => {
     react(),
     tailwindcss(),
     versionDatei(),
+    pdfBeiwerk(),
     migrationenDatei(),
     // lizenzen.json: Open-Source-Pakete mit Lizenz und Lizenztext (ohne Versionen) für die Seite #/lizenzen; SBOM nur lokal nach sbom/
     lizenzDatei({ name: APP_NAME, version: VERSION }),
@@ -174,7 +201,8 @@ export default defineConfig(({ mode }) => {
         // Bedienungsanleitung (viele Bilder + PDF) nur online laden, nicht bei jeder Installation mitschicken
         // konfig.js nicht fest im Offline-Cache: das Einzelinstanz-Image schreibt sie beim Start, ihr Inhalt
         // ändert sich also ohne neuen Build. Stattdessen „Netz zuerst“, offline die zuletzt geladene Fassung.
-        globIgnores: ['anleitung/**', 'konfig.js'],
+        // PDF-Ansicht der Dateiablage nur mit Netz: ihr großer Worker und die Schriften kommen erst beim Öffnen
+        globIgnores: ['anleitung/**', 'konfig.js', 'pdfjs/**', 'assets/pdf.worker*', 'assets/PdfAnsicht*'],
         runtimeCaching: [{
           urlPattern: ({ url }) => url.pathname.endsWith('/konfig.js'),
           handler: 'NetworkFirst',
@@ -190,6 +218,7 @@ export default defineConfig(({ mode }) => {
   ],
   // Relative Pfade: Die App läuft auch unter einem Unterpfad (deploybase Share-Link /draft/{token}/)
   base: './',
+  worker: { format: 'es' },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'supabase/functions/_shared/**/*.test.ts'],

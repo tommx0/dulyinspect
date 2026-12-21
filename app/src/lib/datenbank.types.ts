@@ -66,15 +66,77 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"anlage_element": {
+                },"anlage_datei": {
                   Row: {
-                    "aktiv": boolean,"anlage_id": string,"code": string | null,"eigenschaften": NonNullable<Json>,"elementart": string | null,"erstellt_am": string,"erstellt_von": string | null,"geaendert_am": string,"geprueft_je_pruefart": NonNullable<Json>,"gruppe": string | null,"id": string,"nummer": string,"ort": string | null,"stand_uebernommen": NonNullable<Json>,"typ": string | null,"zuletzt_geprueft_am": string | null
+                    "anlage_id": string,"erstellt_am": string,"erstellt_von": string | null,"geaendert_am": string,"geloescht_am": string | null,"geloescht_von": string | null,"id": string,"name": string,"ordner_id": string | null
                   }
                   Insert: {
-                    "aktiv"?: boolean,"anlage_id": string,"code"?: string | null,"eigenschaften"?: NonNullable<Json>,"elementart"?: string | null,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"geprueft_je_pruefart"?: NonNullable<Json>,"gruppe"?: string | null,"id"?: string,"nummer": string,"ort"?: string | null,"stand_uebernommen"?: NonNullable<Json>,"typ"?: string | null,"zuletzt_geprueft_am"?: string | null
+                    "anlage_id": string,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"geloescht_am"?: string | null,"geloescht_von"?: string | null,"id"?: string,"name": string,"ordner_id"?: string | null
                   }
                   Update: {
-                    "aktiv"?: boolean,"anlage_id"?: string,"code"?: string | null,"eigenschaften"?: NonNullable<Json>,"elementart"?: string | null,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"geprueft_je_pruefart"?: NonNullable<Json>,"gruppe"?: string | null,"id"?: string,"nummer"?: string,"ort"?: string | null,"stand_uebernommen"?: NonNullable<Json>,"typ"?: string | null,"zuletzt_geprueft_am"?: string | null
+                    "anlage_id"?: string,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"geloescht_am"?: string | null,"geloescht_von"?: string | null,"id"?: string,"name"?: string,"ordner_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "anlage_datei_anlage_id_fkey"
+      columns: ["anlage_id"]
+isOneToOne: false
+      referencedRelation: "anlage"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "anlage_datei_erstellt_von_fkey"
+      columns: ["erstellt_von"]
+isOneToOne: false
+      referencedRelation: "benutzer"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "anlage_datei_geloescht_von_fkey"
+      columns: ["geloescht_von"]
+isOneToOne: false
+      referencedRelation: "benutzer"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "anlage_datei_ordner_id_fkey"
+      columns: ["ordner_id"]
+isOneToOne: false
+      referencedRelation: "anlage_ordner"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"anlage_datei_version": {
+                  Row: {
+                    "datei_id": string,"erstellt_am": string,"erstellt_von": string | null,"groesse": number,"id": string,"nummer": number,"pfad": string
+                  }
+                  Insert: {
+                    "datei_id": string,"erstellt_am"?: string,"erstellt_von"?: string | null,"groesse": number,"id"?: string,"nummer": number,"pfad": string
+                  }
+                  Update: {
+                    "datei_id"?: string,"erstellt_am"?: string,"erstellt_von"?: string | null,"groesse"?: number,"id"?: string,"nummer"?: number,"pfad"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "anlage_datei_version_datei_id_fkey"
+      columns: ["datei_id"]
+isOneToOne: false
+      referencedRelation: "anlage_datei"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "anlage_datei_version_erstellt_von_fkey"
+      columns: ["erstellt_von"]
+isOneToOne: false
+      referencedRelation: "benutzer"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"anlage_element": {
+                  Row: {
+                    "aktiv": boolean,"anlage_id": string,"code": string | null,"eigenschaften": NonNullable<Json>,"elementart": string | null,"ersetzt_id": string | null,"erstellt_am": string,"erstellt_von": string | null,"geaendert_am": string,"geprueft_je_pruefart": NonNullable<Json>,"gruppe": string | null,"id": string,"nummer": string,"ort": string | null,"stand_uebernommen": NonNullable<Json>,"typ": string | null,"zuletzt_geprueft_am": string | null
+                  }
+                  Insert: {
+                    "aktiv"?: boolean,"anlage_id": string,"code"?: string | null,"eigenschaften"?: NonNullable<Json>,"elementart"?: string | null,"ersetzt_id"?: string | null,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"geprueft_je_pruefart"?: NonNullable<Json>,"gruppe"?: string | null,"id"?: string,"nummer": string,"ort"?: string | null,"stand_uebernommen"?: NonNullable<Json>,"typ"?: string | null,"zuletzt_geprueft_am"?: string | null
+                  }
+                  Update: {
+                    "aktiv"?: boolean,"anlage_id"?: string,"code"?: string | null,"eigenschaften"?: NonNullable<Json>,"elementart"?: string | null,"ersetzt_id"?: string | null,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"geprueft_je_pruefart"?: NonNullable<Json>,"gruppe"?: string | null,"id"?: string,"nummer"?: string,"ort"?: string | null,"stand_uebernommen"?: NonNullable<Json>,"typ"?: string | null,"zuletzt_geprueft_am"?: string | null
                   }
                   Relationships: [
                     {
@@ -82,6 +144,12 @@ isOneToOne: false
       columns: ["anlage_id"]
 isOneToOne: false
       referencedRelation: "anlage"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "anlage_element_ersetzt_id_fkey"
+      columns: ["ersetzt_id"]
+isOneToOne: false
+      referencedRelation: "anlage_element"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "anlage_element_erstellt_von_fkey"
@@ -136,6 +204,43 @@ isOneToOne: false
     },{
       foreignKeyName: "anlage_gruppe_erstellt_von_fkey"
       columns: ["erstellt_von"]
+isOneToOne: false
+      referencedRelation: "benutzer"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"anlage_ordner": {
+                  Row: {
+                    "anlage_id": string,"eltern_id": string | null,"erstellt_am": string,"erstellt_von": string | null,"geaendert_am": string,"geloescht_am": string | null,"geloescht_von": string | null,"id": string,"name": string
+                  }
+                  Insert: {
+                    "anlage_id": string,"eltern_id"?: string | null,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"geloescht_am"?: string | null,"geloescht_von"?: string | null,"id"?: string,"name": string
+                  }
+                  Update: {
+                    "anlage_id"?: string,"eltern_id"?: string | null,"erstellt_am"?: string,"erstellt_von"?: string | null,"geaendert_am"?: string,"geloescht_am"?: string | null,"geloescht_von"?: string | null,"id"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "anlage_ordner_anlage_id_fkey"
+      columns: ["anlage_id"]
+isOneToOne: false
+      referencedRelation: "anlage"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "anlage_ordner_eltern_id_fkey"
+      columns: ["eltern_id"]
+isOneToOne: false
+      referencedRelation: "anlage_ordner"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "anlage_ordner_erstellt_von_fkey"
+      columns: ["erstellt_von"]
+isOneToOne: false
+      referencedRelation: "benutzer"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "anlage_ordner_geloescht_von_fkey"
+      columns: ["geloescht_von"]
 isOneToOne: false
       referencedRelation: "benutzer"
       referencedColumns: ["id"]
@@ -958,6 +1063,18 @@ isOneToOne: false
             "admin_wiederherstellen":
 { Args: { "p_tabelle": string,"p_zeilen": Json }; Returns: Json
                            },
+"anlage_datei_ablegen":
+{ Args: { "p_anlage_id": string,"p_datei_id": string,"p_groesse": number,"p_name": string,"p_ordner_id": string,"p_pfad": string }; Returns: number
+                           },
+"anlage_datei_objekt_frei":
+{ Args: { "p_pfad": string }; Returns: boolean
+                           },
+"anlage_datei_pfad_erlaubt":
+{ Args: { "p_pfad": string }; Returns: boolean
+                           },
+"anlage_dateien_endgueltig":
+{ Args: { "p_dateien"?: (string)[],"p_ordner"?: (string)[] }; Returns: (string)[]
+                           },
 "anlage_suche":
 { Args: { "p_limit"?: number,"p_objekte"?: Json,"p_text": string }; Returns: {
               "anlagentyp": string,"endkunde_id": string,"etage": string,"etikett_id": string,"gebaeude": string,"id": string,"kunde": string,"kunden_bezeichnung": string,"lage_beschreibung": string,"naechste_pruefung_am": string,"objekt": string,"objekt_id": string,"objekt_ort": string,"raum": string,"status": Database["public"]['Enums']["anlage_status"]
@@ -1013,6 +1130,9 @@ isOneToOne: false
                            },
 "darf_vor_ort":
 { Args: { "p_objekt_id": string }; Returns: boolean
+                           },
+"datei_endung_gesperrt":
+{ Args: { "p_endung": string }; Returns: boolean
                            },
 "demo_modus":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -1298,6 +1418,9 @@ isOneToOne: false
                            },
 "pruefung_gesperrt":
 { Args: { "p_anlagenpruefung_id": string }; Returns: boolean
+                           },
+"pruefung_tag_verschieben":
+{ Args: { "p_alt": string,"p_id": string,"p_neu": string }; Returns: undefined
                            },
 "pruefung_wieder_oeffnen":
 { Args: { "p_anlagenpruefung_id": string,"p_grund": string,"p_pruefer_id"?: string }; Returns: number

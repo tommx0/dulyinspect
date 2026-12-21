@@ -1,5 +1,5 @@
 // Feldliste der Verschlüsselung (docs/KONZEPT-VERSCHLUESSELUNG.md, „Feldliste“). Muss zu verschluesselung_felder() in der
-// Migration supabase/migrations/20261107090000_verschluesselung.sql passen – felder.test.ts vergleicht beide.
+// neuesten Migration, die sie anlegt (zuletzt 20261221100000_anlage_dateien.sql), passen – felder.test.ts vergleicht beide.
 
 /** Spalten mit Geheimtext je Tabelle; „eigenschaften.<name>“ ist ein Eintrag im JSON der Eigenschaften. */
 export const WERT_FELDER = {
@@ -9,11 +9,13 @@ export const WERT_FELDER = {
   session: ['kunde_name'],
   anlage: ['eigenschaften.ansprechpartner'],
   benutzer_sachkunde: ['datei_name'],
+  anlage_ordner: ['name'],
+  anlage_datei: ['name'],
 } as const
 
 export type VerschluesselteTabelle = keyof typeof WERT_FELDER
 
-export const VERSCHLUESSELTE_BUCKETS = ['fotos', 'unterschriften', 'protokolle', 'nachweise'] as const
+export const VERSCHLUESSELTE_BUCKETS = ['fotos', 'unterschriften', 'protokolle', 'nachweise', 'anlagendateien'] as const
 export type VerschluesselterBucket = (typeof VERSCHLUESSELTE_BUCKETS)[number]
 
 /** Spalten mit Pfaden verschlüsselter Dateien (Pfad endet auf „.enc“). */
@@ -21,6 +23,7 @@ export const PFAD_FELDER: readonly { tabelle: string; spalte: string; bucket: Ve
   { tabelle: 'foto', spalte: 'storage_pfad', bucket: 'fotos' },
   { tabelle: 'protokoll', spalte: 'storage_pfad', bucket: 'protokolle' },
   { tabelle: 'benutzer_sachkunde', spalte: 'datei_pfad', bucket: 'nachweise' },
+  { tabelle: 'anlage_datei_version', spalte: 'pfad', bucket: 'anlagendateien' },
   { tabelle: 'anlagenpruefung', spalte: 'unterschrift', bucket: 'unterschriften' },
   { tabelle: 'anlagenpruefung', spalte: 'kunde_unterschrift', bucket: 'unterschriften' },
   { tabelle: 'anlagenpruefung_mitpruefer', spalte: 'unterschrift', bucket: 'unterschriften' },
@@ -38,6 +41,9 @@ export const SCHLUESSEL_SPALTEN: Record<string, readonly string[]> = {
   anlage: ['id'],
   foto: ['id'],
   protokoll: ['id'],
+  anlage_ordner: ['id'],
+  anlage_datei: ['id'],
+  anlage_datei_version: ['id'],
   benutzer_sachkunde: ['benutzer_id', 'anlagenart'],
   anlagenpruefung_mitpruefer: ['anlagenpruefung_id', 'benutzer_id'],
   session_teilnehmer: ['session_id', 'benutzer_id'],

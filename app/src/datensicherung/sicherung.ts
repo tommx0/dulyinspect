@@ -17,6 +17,7 @@ export const FORMAT = 'tuerpruefung-backup'
 /** Reihenfolge = Abhängigkeiten (Eltern vor Kindern). audit_log wird gesichert, aber nicht zurückgespielt. */
 export const TABELLEN = ['benutzer', 'firma', 'verschluesselung', 'erscheinungsbild', 'anlagenart', 'benutzer_sachkunde', 'endkunde', 'objekt', 'checkliste', 'checkliste_version',
   'anlagentyp', 'pruefart', 'etikett', 'anlage', 'anlage_faelligkeit', 'anlage_gruppe', 'anlage_element',
+  'anlage_ordner', 'anlage_datei', 'anlage_datei_version',
   'session', 'session_revision', 'session_teilnehmer', 'anlagenpruefung', 'anlagenpruefung_mitpruefer', 'anlagenpruefung_revision', 'anlagenpruefung_aenderung', 'antwort', 'mangel',
   'element_ergebnis', 'foto', 'protokoll', 'protokoll_zaehler',
   'audit_log'] as const
@@ -33,6 +34,8 @@ const SORTIERUNG: Partial<Record<Tabelle, string[]>> = {
   anlagenart: ['schluessel'],
   benutzer_sachkunde: ['benutzer_id', 'anlagenart'],
   anlage_faelligkeit: ['anlage_id', 'pruefart_id'],
+  // Getauschte Melder verweisen auf ihren Vorgänger (ersetzt_id): der ältere zuerst
+  anlage_element: ['erstellt_am', 'id'],
 }
 
 type Zeile = Record<string, unknown>
@@ -50,6 +53,16 @@ export interface Backup {
   tabellen: Record<string, Zeile[]>
 }
 
+/** Ordner nach ihrem übergeordneten: Verschobene können älter sein als der Ordner, in dem sie liegen. */
+export function elternZuerst(ordner: Zeile[]): Zeile[] {
+  const kinder = new Map<unknown, Zeile[]>()
+  for (const o of ordner) kinder.set(o.eltern_id ?? null, [...(kinder.get(o.eltern_id ?? null) ?? []), o])
+  const reihe: Zeile[] = []
+  const anhaengen = (eltern: unknown) => { for (const o of kinder.get(eltern) ?? []) { reihe.push(o); anhaengen(o.id) } }
+  anhaengen(null)
+  return reihe
+}
+
 async function alleZeilen(t: Tabelle): Promise<Zeile[]> {
   const ergebnis: Zeile[] = []
   const seite = 1000
@@ -59,11 +72,11 @@ async function alleZeilen(t: Tabelle): Promise<Zeile[]> {
     const { data, error } = await q.range(von, von + seite - 1)
     if (error) throw new Error(`${t}: ${error.message}`)
     ergebnis.push(...((data ?? []) as Zeile[]))
-    if (!data || data.length < seite) return ergebnis
+    if (!data || data.length < seite) return t === 'anlage_ordner' ? elternZuerst(ergebnis) : ergebnis
   }
 }
 
-const BUCKETS = ['fotos', 'unterschriften', 'protokolle', 'branding', 'nachweise'] as const
+const BUCKETS = ['fotos', 'unterschriften', 'protokolle', 'branding', 'nachweise', 'anlagendateien'] as const
 type Bucket = (typeof BUCKETS)[number]
 
 function dateipfade(t: Record<string, Zeile[]>): { bucket: Bucket; pfad: string }[] {
@@ -76,6 +89,7 @@ function dateipfade(t: Record<string, Zeile[]>): { bucket: Bucket; pfad: string 
     ...(t.anlagenpruefung ?? []).flatMap((x) => [x.unterschrift, x.kunde_unterschrift]).filter(Boolean).map((p) => ({ bucket: 'unterschriften' as const, pfad: p as string })),
     ...(t.anlagenpruefung_mitpruefer ?? []).map((x) => x.unterschrift).filter(Boolean).map((p) => ({ bucket: 'unterschriften' as const, pfad: p as string })),
     ...(t.benutzer_sachkunde ?? []).map((x) => x.datei_pfad).filter(Boolean).map((p) => ({ bucket: 'nachweise' as const, pfad: p as string })),
+    ...(t.anlage_datei_version ?? []).map((v) => ({ bucket: 'anlagendateien' as const, pfad: v.pfad as string })),
   ]
   const gesehen = new Set<string>()
   return liste.filter((d) => d.pfad && !gesehen.has(`${d.bucket}/${d.pfad}`) && gesehen.add(`${d.bucket}/${d.pfad}`))

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useAuth } from '../auth'
 import { bestaetigen } from '../components/Bestaetigung'
+import { DateienExport, DateienKnopf } from '../components/DateienKnopf'
 import { artFelder, eigenschaftenTrennen, eigenschaftenWerte, lageFelder, type AnlageWerte } from '../components/anlageFelder'
 import { AustauschBadges } from '../components/AustauschHinweis'
 import { Pruefungsverlauf } from '../components/Pruefungsverlauf'
@@ -31,7 +32,7 @@ import { OBJEKT_FELDER } from './KundeDetail'
 
 type Faelligkeit = Pick<Zeile<'anlage_faelligkeit'>, 'pruefart_id' | 'intervall_monate' | 'letzte_pruefung_am' | 'naechste_pruefung_am'>
 type Anlage = Zeile<'anlage'> & { anlagentyp: { name: string; anlagenart: string } | null; anlage_faelligkeit: Faelligkeit[]
-  anlage_element: { count: number }[] }
+  anlage_element: { count: number }[]; anlage_datei: { count: number }[] }
 type MangelZeile = Pick<Zeile<'mangel'>, 'id' | 'anlage_id' | 'stufe' | 'beschreibung' | 'status' | 'erstellt_am' | 'entdeckt_in' | 'nachgeprueft_in'> & { fund: FundPruefung | null }
 type TypMitPruefarten = { id: string; name: string; anlagenart: string; aktiv: boolean
   pruefart: { id: string; name: string; intervall_monate: number; reihenfolge: number; aktiv: boolean }[] }
@@ -55,7 +56,7 @@ export default function ObjektDetail() {
   const objekt = useAbfrage(
     () => entschluesselt('objekt', supabase.from('objekt').select('*, endkunde(id, name)').eq('id', id).single()), [id])
   const anlagen = useAbfrage(
-    () => entschluesselt('anlage', supabase.from('anlage').select('*, anlagentyp(name, anlagenart), anlage_faelligkeit(pruefart_id, intervall_monate, letzte_pruefung_am, naechste_pruefung_am), anlage_element(count)').eq('objekt_id', id)
+    () => entschluesselt('anlage', supabase.from('anlage').select('*, anlagentyp(name, anlagenart), anlage_faelligkeit(pruefart_id, intervall_monate, letzte_pruefung_am, naechste_pruefung_am), anlage_element(count), anlage_datei(count)').eq('objekt_id', id).is('anlage_datei.geloescht_am', null)
       .neq('anlagentyp_id', TUERANLAGE_TYP).order('gebaeude').order('etage').order('kunden_bezeichnung')), [id])
   // Offene Mängel der Anlagen (mit der Prüfung, die sie festgestellt hat: nachzuprüfen erst nach deren Abschluss)
   const maengel = useAbfrage(async () => ({ data: await seitenweise<MangelZeile>((von, bis) => entschluesselt('mangel', supabase.from('mangel')
@@ -140,7 +141,8 @@ export default function ObjektDetail() {
   const anlageLoeschen = async (anl: Anlage) => {
     setLoeschFehler('')
     const name = [anl.etikett_id, anl.kunden_bezeichnung].filter(Boolean).join(' · ') || tb('diese Tür')
-    if (!await bestaetigen(tb('Tür „{name}“ endgültig löschen?', { name }) + (anl.etikett_id ? '\n\n' + t('Das Etikett {etikett} wird wieder frei.', { etikett: anl.etikett_id }) : '') + '\n\n' + tb('Türen mit Prüfungen können nicht gelöscht werden – dafür „stillgelegt“ verwenden.'), { ok: t('Löschen'), gefahr: true })) return
+    const dateien = anl.anlage_datei[0]?.count ?? 0
+    if (!await bestaetigen(tb('Tür „{name}“ endgültig löschen?', { name }) + (dateien ? '\n\n' + t('Ihre {n} Dateien werden mit gelöscht, ohne Papierkorb.', { n: dateien }) : '') + (anl.etikett_id ? '\n\n' + t('Das Etikett {etikett} wird wieder frei.', { etikett: anl.etikett_id }) : '') + '\n\n' + tb('Türen mit Prüfungen können nicht gelöscht werden – dafür „stillgelegt“ verwenden.'), { ok: t('Löschen'), gefahr: true })) return
     const { error } = await supabase.from('anlage').delete().eq('id', anl.id)
     if (error) return setLoeschFehler(fehlertext(error))
     setAnlageDialog(null)
@@ -216,6 +218,7 @@ export default function ObjektDetail() {
       zurueck={o.endkunde ? { zu: `/kunden/${o.endkunde.id}`, text: o.endkunde.name } : undefined}
       aktionen={<>
         <button className="btn-primaer" onClick={() => navigate(`/pruefen/o/${id}`)}>{t('Prüfen')}</button>
+        <DateienExport umfang={{ objekt: id }} />
         {istAdmin && <button className="btn-sekundaer" onClick={() => setBearbeiten(true)}>{t('Bearbeiten')}</button>}
       </>}
     >
@@ -340,6 +343,7 @@ export default function ObjektDetail() {
             </Link>
           </div>
         )}
+        {anlageDialog && anlageDialog !== 'neu' && <div className="mb-4"><DateienKnopf anlageId={anlageDialog.id} /></div>}
         <Formular
           key={anlageDialog === 'neu' ? 'neu' : anlageDialog?.id}
           felder={anlageFelder}
@@ -413,17 +417,17 @@ function Pruefstatus({ anl, heute, austausch, maengel }: { anl: Anlage; heute: s
   )
 }
 
-/** Leuchten bzw. Melder einer Anlage: für Admin/Planer ein deutlicher Knopf zur Verwaltung, sonst nur die Anzahl. */
+/** Leuchten bzw. Melder einer Anlage (für Admin/Planer ein deutlicher Knopf zur Verwaltung, sonst nur die Anzahl) und ihre Dateien. */
 function ElementeKnopf({ anl, istAdmin, klasse = '' }: { anl: Anlage; istAdmin: boolean; klasse?: string }) {
   const def = artDefinition(anl.anlagentyp?.anlagenart).elemente
-  if (!def) return null
   const zahl = anl.anlage_element[0]?.count ?? 0
-  if (!istAdmin) return <div className={`text-xs text-slate-500 ${klasse}`}>{zahl} {t(def.mehrzahl)}</div>
   return (
-    <div className={klasse}>
-      <Link to={`/anlagen/${anl.id}/elemente`} onClick={(e) => e.stopPropagation()} className="btn-sekundaer px-2.5 py-1 text-xs">
+    <div className={`flex flex-wrap items-center gap-2 ${klasse}`}>
+      {def && !istAdmin && <span className="text-xs text-slate-500">{zahl} {t(def.mehrzahl)}</span>}
+      {def && istAdmin && <Link to={`/anlagen/${anl.id}/elemente`} onClick={(e) => e.stopPropagation()} className="btn-sekundaer px-2.5 py-1 text-xs">
         {t('{elemente} verwalten ({n})', { elemente: t(def.mehrzahl), n: zahl })}
-      </Link>
+      </Link>}
+      <DateienKnopf anlageId={anl.id} klein />
     </div>
   )
 }

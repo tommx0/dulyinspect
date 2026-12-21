@@ -5,9 +5,10 @@ import type { TDocumentDefinitions } from 'pdfmake/interfaces'
 import { loggen } from '../lib/log'
 import { t, tIn } from '../lib/sprache'
 import { supabase } from '../lib/supabase'
-import { holen, holenUrl, hochladen, istVerschluesselterPfad, speicherPfad } from '../lib/verschluesselung'
+import { holen, holenUrl, hochladen, speicherPfad } from '../lib/verschluesselung'
 import { db } from '../offline/db'
 import { protokollDatenLaden, pruefprotokollDatenLaden, pruefprotokollDatenLokal } from './daten'
+import { protokollPruefen, sha256 } from './holen'
 import { anlageName, einzelprotokoll, protokollSprache, pruefprotokoll, sammelprotokoll, tuerprotokoll, tueranlagenprotokoll } from './pdfDoc'
 
 async function pdfBlob(doc: TDocumentDefinitions): Promise<Blob> {
@@ -18,11 +19,6 @@ async function pdfBlob(doc: TDocumentDefinitions): Promise<Blob> {
   ])
   pdfMake.addVirtualFileSystem(vfs)
   return pdfMake.createPdf(doc).getBlob()
-}
-
-async function sha256(b: Blob): Promise<string> {
-  const h = await crypto.subtle.digest('SHA-256', await b.arrayBuffer())
-  return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('')
 }
 
 const dateiname = (s: string) => s.replace(/[^\w.-]+/g, '_')
@@ -192,19 +188,9 @@ export async function unterschriftenBereinigen(pruefungId: string): Promise<void
   if (error) throw error
 }
 
-/**
- * Entschlüsseltes Protokoll als Blob-URL. Bei verschlüsselten Protokollen muss der Inhalt zur gespeicherten Prüfsumme passen
- * (sha256 der unverschlüsselten PDF, unveränderlich in der Datenbank): Den Dateipfad kann ein Admin beim Umschlüsseln
- * umsetzen, und den Inhalt prüft der Server nicht – ein ausgetauschtes PDF gilt so als „nicht lesbar“.
- */
+/** Entschlüsseltes und auf Echtheit geprüftes Protokoll als Blob-URL (src/protokoll/holen.ts). */
 async function protokollUrl(p: { id: string; storage_pfad: string; sha256?: string | null }): Promise<string> {
-  if (istVerschluesselterPfad(p.storage_pfad) && p.sha256) {
-    const blob = await holen('protokolle', p.storage_pfad)
-    if (await sha256(blob) !== p.sha256) {
-      void loggen('Protokoll nicht lesbar', `Protokoll ${p.id}: Inhalt passt nicht zur gespeicherten Prüfsumme`)
-      throw new Error(t('Prüfsumme des Protokolls passt nicht'))
-    }
-  }
+  await protokollPruefen(p, () => holen('protokolle', p.storage_pfad))
   return holenUrl('protokolle', p.storage_pfad)
 }
 

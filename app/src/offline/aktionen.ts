@@ -1,5 +1,5 @@
 // Aktionen des Prüfablaufs: lokal speichern + für den Server vormerken. Funktionieren online wie offline.
-import { artDefinition, STANDARD_PRUEFART } from '../lib/anlagenarten'
+import { artDefinition, STANDARD_PRUEFART, type ElementDefinition } from '../lib/anlagenarten'
 import { etikettTippfehler } from '../lib/etikett'
 import { eigeneSachkundeGueltig } from '../lib/sachkunde'
 import { mangelText, type Punkt } from '../lib/checkliste'
@@ -19,6 +19,7 @@ import { istTueranlage, tuerName, tuerPflicht } from '../lib/tueranlage'
 import { faelligkeitsStichtag, pruefdatumFehler, pruefdatumWert } from '../lib/pruefdatum'
 import { bestandId, istBestandArt } from '../lib/bestand'
 import { altmaengelJeElement } from '../lib/elemente'
+import { nachfolger, type TauschNeu } from '../lib/elementTausch'
 
 const jetzt = () => new Date().toISOString()
 const uuid = () => crypto.randomUUID()
@@ -504,16 +505,20 @@ export async function elementeIo(pruefung: Pruefung, elemente: Element[]) {
 
 /** Element vor Ort ergänzen (auch offline). */
 export async function elementAnlegen(anlageId: string, felder: Pick<Element, 'nummer'> & Partial<Element>): Promise<Element> {
-  const ich = await meineId()
-  const e: Element = {
-    id: uuid(), anlage_id: anlageId, gruppe: null, elementart: null, ort: null, typ: null, code: null, eigenschaften: {}, aktiv: true,
-    zuletzt_geprueft_am: null, geprueft_je_pruefart: {}, stand_uebernommen: {}, erstellt_am: jetzt(), geaendert_am: jetzt(), erstellt_von: ich, ...felder,
-  }
+  const e = await neuesElement(anlageId, felder)
   await db.transaction('rw', [db.elemente, db.outbox], async () => {
     await db.elemente.add(e)
     await vormerken({ art: 'upsert', tabelle: 'anlage_element', id: e.id, daten: e })
   })
   return e
+}
+
+async function neuesElement(anlageId: string, felder: Pick<Element, 'nummer'> & Partial<Element>): Promise<Element> {
+  const ich = await meineId()
+  return {
+    id: uuid(), anlage_id: anlageId, gruppe: null, elementart: null, ort: null, typ: null, code: null, eigenschaften: {}, aktiv: true,
+    zuletzt_geprueft_am: null, geprueft_je_pruefart: {}, stand_uebernommen: {}, ersetzt_id: null, erstellt_am: jetzt(), geaendert_am: jetzt(), erstellt_von: ich, ...felder,
+  }
 }
 
 /** Angaben eines Elements vor Ort ändern (auch offline), z. B. Code und Seriennummer beim Zuweisen eines gescannten Melders. */
@@ -523,6 +528,30 @@ export async function elementAendern(id: string, felder: Partial<Pick<Element, '
     const e = await db.elemente.get(id)
     if (e) await vormerken({ art: 'upsert', tabelle: 'anlage_element', id, daten: e })
   })
+}
+
+/**
+ * Melder vor Ort tauschen (auch offline): alten stilllegen, neuen an seiner Stelle anlegen. Der alte steht in der Warteschlange
+ * vor dem neuen, damit Nummer und Code beim Server schon frei sind. `maengel`: offene Mängel des alten, als behoben gemeldet.
+ */
+export async function elementTauschen(alt: Element, neu: TauschNeu, def: ElementDefinition, maengel: string[] = []): Promise<Element> {
+  const stand = await db.elemente.get(alt.id)
+  if (!stand) throw new Error(t('Der alte Melder wurde auf diesem Gerät nicht gefunden. Bitte die Anlage neu laden.'))
+  const e = await neuesElement(stand.anlage_id, nachfolger(stand, neu, def))
+  await db.transaction('rw', [db.elemente, db.maengel, db.outbox], async () => {
+    if (!(await db.elemente.get(alt.id))?.aktiv) throw new Error(t('Dieser Melder ist schon stillgelegt.'))
+    const still: Element = { ...stand, aktiv: false, geaendert_am: jetzt() }
+    await db.elemente.put(still)
+    await vormerken({ art: 'upsert', tabelle: 'anlage_element', id: still.id, daten: still })
+    await db.elemente.add(e)
+    await vormerken({ art: 'upsert', tabelle: 'anlage_element', id: e.id, daten: e })
+    for (const id of maengel) {
+      const daten = { status: 'behoben' as const, behoben_am: jetzt(), behoben_notiz: t('Melder getauscht') }
+      await db.maengel.update(id, daten)
+      await vormerken({ art: 'update', tabelle: 'mangel', id, wo: { id }, daten })
+    }
+  })
+  return e
 }
 
 export interface CodeTreffer { elementId: string; anlageId: string; nummer: string; gruppe: string | null; anlage: string }
@@ -538,6 +567,11 @@ export async function codeSuchen(code: string, ausser?: string): Promise<CodeTre
     return { elementId: lokal.id, anlageId: lokal.anlage_id, nummer: lokal.nummer, gruppe: lokal.gruppe, anlage: a?.kunden_bezeichnung || a?.etikett_id || '' }
   }
   if (!navigator.onLine) return null
+  return codeBeimServer(code, ausser)
+}
+
+/** Aktives Element zu diesem Code beim Server (alle Anlagen); ohne Verbindung null. */
+export async function codeBeimServer(code: string, ausser?: string): Promise<CodeTreffer | null> {
   // Gescannte Codes sind immer gleich geschrieben; Abweichungen in der Groß-/Kleinschreibung fängt der eindeutige Index beim Speichern ab
   const { data, error } = await supabase.from('anlage_element')
     .select('id, anlage_id, nummer, gruppe, anlage(kunden_bezeichnung, etikett_id)').eq('code', code).eq('aktiv', true).limit(5)

@@ -116,7 +116,7 @@ function verwaiste(ziel: string | null): { bucket: string; name: string; loeschb
 }
 
 function leer(): boolean {
-  return klartextAnzahl() === 0 && verschluesseltAnzahl() === 0 && ![...server.dateien.keys()].some((k) => /^(fotos|unterschriften|protokolle|nachweise)\//.test(k))
+  return klartextAnzahl() === 0 && verschluesseltAnzahl() === 0 && ![...server.dateien.keys()].some((k) => /^(fotos|unterschriften|protokolle|nachweise|anlagendateien)\//.test(k))
 }
 
 function rpc(name: string, a: Record<string, unknown> = {}): { data: unknown; error: unknown } {

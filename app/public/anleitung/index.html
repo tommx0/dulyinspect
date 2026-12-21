@@ -247,6 +247,7 @@
           <li><a href="#tueranlagen-einrichten">Türanlage und Mehrpersonenprüfung</a></li>
           <li><a href="#import">Anlagenlisten importieren</a></li>
           <li><a href="#elemente">Leuchten, Melder und Komponenten verwalten</a></li>
+          <li><a href="#dateien">Dateien einer Anlage</a></li>
           <li><a href="#anlagen-admin">Alle Anlagen und Export</a></li>
           <li><a href="#gesamtliste">Gesamtliste mit Elementen</a></li>
           <li><a href="#etiketten">Etiketten erzeugen und drucken</a></li>
@@ -647,6 +648,7 @@
     <h4>Bei der Wartung: Melder finden und abhaken</h4>
     <ul>
       <li>Ist der Code bekannt, erscheint oben eine gelbe Karte <strong>Gescannt</strong> mit Melder, Wohnung, Raum, Code und Austauschdatum. Dort tippen Sie direkt <span class="ui">i.O.</span>, <span class="ui">defekt</span> oder <span class="ui">n. zug.</span>. <span class="ui">Nächsten scannen</span> öffnet die Kamera erneut. Der Scan setzt <em>kein</em> Ergebnis von selbst, denn der Testalarm muss ja erst stattgefunden haben.</li>
+      <li>Ist der Melder defekt oder abgelaufen und Sie setzen gleich einen neuen ein, tippen Sie in der Karte auf <span class="ui">Tauschen …</span> (siehe <a href="#melder-tauschen">Melder tauschen</a>).</li>
       <li>Ein Melder ohne Code ist in der Liste mit „noch ohne Code“ markiert. Sein Code wird beim ersten Scan zugewiesen (siehe unten).</li>
       <li>Gehört der Code zu einem Melder in einer <em>anderen</em> Anlage, meldet die App das mit Wohnung und Melder. Es wird nichts geändert.</li>
       <li>Scannen Sie das Etikett einer Anlage statt eines Melders, weist die App darauf hin. Die Anlage selbst scannen Sie wie gewohnt auf der Startseite oder in der Anlagenliste.</li>
@@ -928,7 +930,19 @@
       <li><strong>Auf der Startseite</strong> im Abschnitt <em>Melder-Austausch</em> mit den dringendsten Anlagen.</li>
       <li><strong>Unter Fälligkeiten</strong> im Abschnitt <em>Melder-Austausch</em>: je Anlage die betroffenen Melder mit Nummer, Wohnung, Raum und Monat. <span class="ui">Export Excel</span> bzw. <span class="ui">Export CSV</span> lädt die Liste für die Planung herunter.</li>
     </ul>
-    <p>Einen getauschten Melder erfassen Sie neu: den alten stellen Sie in der Melderliste auf <em>nicht aktiv</em> (er gibt seinen Code frei und bleibt im Verlauf), den neuen scannen Sie bei der nächsten Prüfung als neuen Melder.</p>
+    <h4 id="melder-tauschen">Melder tauschen</h4>
+    <p>Bei Rauchwarnmeldern, Brandmelde- und Alarmanlagen führt Sie <span class="ui">Melder tauschen …</span> durch den Austausch. Den Knopf finden Sie in der laufenden Prüfung über der Melderliste (auch <strong>offline</strong>) und in der Verwaltung unter <span class="ui">Melder verwalten</span>.</p>
+    <ol class="schritte">
+      <li><strong>Alten Melder scannen.</strong> Hat er keinen lesbaren Code, wählen Sie ihn darunter aus der Liste. Haben Sie ihn schon gescannt oder im Baum geöffnet, führt dort <span class="ui">Tauschen …</span> direkt zum zweiten Schritt.</li>
+      <li><strong>Neuen Melder scannen.</strong> Trägt er keinen Code, tippen Sie auf <span class="ui">Neuer Melder hat keinen Code</span>.</li>
+      <li><strong>Angaben prüfen</strong>, z. B. Typ, Seriennummer, Einbau- und Austauschdatum, und auf <span class="ui">Tauschen</span> tippen. Erst jetzt wird gespeichert. <span class="ui">Nächsten tauschen</span> beginnt mit dem nächsten Melder.</li>
+    </ol>
+    <ul>
+      <li>Der neue Melder steht an derselben Stelle: gleiche Anlage, Meldergruppe (Linie) bzw. Wohnung, Nummer, Art und gleicher Ort. Angaben zum Gerät, etwa Seriennummer und Austauschdatum, übernimmt die App nicht vom alten.</li>
+      <li>Der alte Melder wird stillgelegt und bleibt mit seinen Prüfungen im Verlauf. Mit dem Filter <em>stillgelegte Melder</em> sehen Sie ihn wieder.</li>
+      <li>Der neue Melder gilt als noch nie geprüft, bis Sie ihn in einer Prüfung abhaken.</li>
+      <li>Hatte der alte Melder einen offenen Mangel, ist <em>Offenen Mangel als behoben melden</em> angekreuzt. Nehmen Sie den Haken heraus, wenn der Mangel mit dem Tausch nicht erledigt ist.</li>
+    </ul>
     <div class="box">
       <strong>Nur mit eingetragenem Datum</strong>
       Die Warnung kann nur Melder erfassen, bei denen ein Austauschdatum eingetragen ist. Melder ohne Datum erscheinen nirgends in der Austausch-Übersicht.
@@ -1174,7 +1188,7 @@
       <li>Mit der Tastatur: Pfeiltasten wandern durch den Baum, <kbd>N</kbd> fügt hinzu, <kbd>Entf</kbd> entfernt, <kbd>F2</kbd> benennt eine Meldergruppe um, <kbd>1</kbd>–<kbd>9</kbd> wählen die Art, <kbd>Enter</kbd> öffnet alle Felder.</li>
     </ul>
     <h4 id="elemente-baum-export">Baum als PDF oder PNG herunterladen</h4>
-    <p>Über dem Baum laden <span class="ui">Export PDF</span> und <span class="ui">Export PNG</span> das Baumdiagramm herunter, z. B. für den Kunden oder zum Aushang an der Zentrale. Der Export enthält immer den ganzen Baum, auch eingeklappte Meldergruppen und Teile außerhalb des Bildschirms, mit denselben Linien, Symbolen, Farben und Mängelpunkten. Oben stehen Kunde, Objekt, Anlage und das Datum, darunter eine Legende der vorkommenden Arten mit ihrer Anzahl. Stillgelegte Elemente sind nur dabei, wenn <em>stillgelegte zeigen</em> angehakt ist.</p>
+    <p>Über dem Baum laden <span class="ui">Export PDF</span> und <span class="ui">Export PNG</span> das Baumdiagramm herunter, z. B. für den Kunden oder zum Aushang an der Zentrale. Der Export enthält immer den ganzen Baum, auch eingeklappte Meldergruppen und Teile außerhalb des Bildschirms, mit denselben Linien, Symbolen, Farben und Mängelpunkten. Oben stehen Kunde, Objekt, Anlage und das Datum, darunter eine Legende der vorkommenden Arten mit ihrer Anzahl. Stillgelegte Elemente sind nur dabei, wenn Sie sie über <em>Melder anzeigen</em> eingeblendet haben.</p>
     <ul>
       <li><strong>PDF:</strong> A4 quer, beim Vergrößern scharf. Große Anlagen verteilen sich auf mehrere Seiten; geht eine Meldergruppe auf der nächsten Seite weiter, steht sie dort noch einmal mit dem Hinweis „Fortsetzung“.</li>
       <li><strong>PNG:</strong> ein Bild mit dem ganzen Baum, z. B. zum Einfügen in eine E-Mail oder ein Dokument. Bei sehr großen Anlagen (ab etwa 1500 Elementen) entstehen mehrere Bilder in einer ZIP-Datei.</li>
@@ -1184,7 +1198,7 @@
       <li><span class="ui">+ Leuchte</span> bzw. <span class="ui">+ Melder</span> erfasst ein Element. <span class="ui">Erste freie Nr.</span> neben der Nummer trägt die kleinste Nummer ein, die im eingegebenen Stromkreis bzw. in der Meldergruppe oder Wohnung noch frei ist. Lücken kommen zuerst, die Nummern stillgelegter Elemente gelten als frei. Ein Klick auf eine Zeile ändert ein Element.</li>
       <li><strong>Wohnung / Bereich</strong> (bzw. Stromkreis, Meldergruppe, Raum …) wählen Sie aus einer Liste. Die Liste pflegen Sie im Abschnitt <strong>Wohnungen / Bereiche</strong> über der Elementliste: <span class="ui">+ Wohnung / Bereich</span> legt eine an, <span class="ui">Mehrere anlegen …</span> eine ganze Reihe, z. B. „WE 1“ mit Anzahl 12 für WE 1 bis WE 12. Die Zahl hinter jedem Namen nennt die aktiven Melder darin. Ein Klick darauf benennt sie um, die Melder darin ändern sich mit. Dort tragen Sie bei Rauchwarnmeldern und Geräten auch <strong>Gebäude</strong> und <strong>Etage</strong> ein (Auswahl aus den Gebäuden und Etagen im Objekt oder „+ Neues Gebäude …“); bei <span class="ui">Mehrere anlegen …</span> gelten sie für alle neuen. Die Melder erben die Lage ihrer Wohnung: Die Liste ordnet die Wohnungen nach Gebäude, die Prüfung lässt sich nach Gebäude filtern, und das Protokoll nennt die Lage bei der Wohnung, z. B. „WE 1 (Haus A, EG)“. Löschen kann der Admin nur leere Wohnungen. Fehlt beim Erfassen eine Wohnung, legt <span class="ui">+ Wohnung / Bereich anlegen …</span> am Ende der Auswahl sie gleich an. In der Prüfung, auch offline, gilt eine so angelegte Wohnung zunächst nur auf dem Gerät; in die Liste kommt sie, sobald ein Melder darin gespeichert und übertragen ist. Gruppen aus einem Import oder von gescannten Meldern kommen automatisch in die Liste.</li>
       <li><strong>Typ / Hersteller</strong> wählen Sie aus den Typen, die in der Anlage schon vorkommen. Bei Rauchwarnmeldern sind das alle Melder des Objekts. Ist der Typ noch nicht dabei, wählen Sie <span class="ui">Neuer Typ / Hersteller …</span> und tragen ihn ein. Ab dann steht er bei jedem weiteren Element zur Auswahl, auch beim Anlegen mehrerer, beim Erfassen in der Prüfung und beim Scannen. Tippen Sie einen vorhandenen Typ in anderer Schreibweise ein (z. B. „ei 650“ statt „Ei 650“), übernimmt die App die vorhandene. Beim Scannen eines Herstellercodes ist der Typ aus dem Code vorausgewählt. Solange es noch keinen Typ gibt, ist das Feld ein einfaches Textfeld.</li>
-      <li><strong>Ausgebaute oder ersetzte Elemente</strong> stellen Sie auf <em>nicht aktiv</em>. Geprüfte Elemente lassen sich nicht löschen, damit der Verlauf erhalten bleibt. <em>stillgelegte zeigen</em> blendet sie wieder ein.</li>
+      <li><strong>Ausgebaute oder ersetzte Elemente</strong> stellen Sie auf <em>nicht aktiv</em>. Geprüfte Elemente lassen sich nicht löschen, damit der Verlauf erhalten bleibt. Die Auswahl <em>Melder anzeigen</em> (bzw. Leuchten …) über Liste und Baum zeigt nur aktive, nur stillgelegte oder alle; sie gilt auch für den Export. Einen Melder ersetzen Sie am einfachsten mit <a href="#melder-tauschen">Melder tauschen</a>.</li>
       <li><span class="ui">Export Excel</span> bzw. <span class="ui">Export CSV</span> lädt die Liste herunter, z. B. für den Kunden.</li>
     </ul>
     <div class="mit-bild">
@@ -1204,6 +1218,7 @@
     </div>
     <h4>Code und Austauschdatum von Meldern</h4>
     <p>Bei Rauchwarnmeldern zeigt die Liste zusätzlich die Spalten <em>Code</em> und <em>Austausch</em>. Im Fenster eines Melders stehen die Felder <em>Code (Aufkleber)</em>, <em>Seriennummer</em>, <em>Eingebaut am</em>, <em>Austauschdatum</em> und <em>Funkvernetzt</em>. Den Code müssen Sie meist nicht tippen: Beim ersten Scan in der Prüfung wird er automatisch eingetragen (siehe <a href="#melder-scannen">Melder scannen und zuordnen</a>). Ein Code kann nur einem aktiven Melder gehören. Melder ohne Code sind mit „ohne Code“ markiert.</p>
+    <p>Bei <strong>Brandmelde- und Alarmanlagen</strong> ist der Code freiwillig. Sie können Melder dort ebenfalls mit einem Aufkleber versehen und scannen; Melder ohne Code werden nicht eigens markiert.</p>
     <div class="mit-bild">
       <div>
         <h4>Liste importieren</h4>
@@ -1226,6 +1241,22 @@
       <li>Eine Prüfung mit der App ersetzt die Übernahme. Solange das nicht geschehen ist, nehmen Sie eine Übernahme im selben Fenster mit <span class="ui">Übernahme zurücknehmen</span> zurück.</li>
     </ul>
 
+    <h3 id="dateien">Dateien einer Anlage</h3>
+    <p>Jede Anlage hat eine eigene Dateiablage, z. B. für Dokumentation, Pläne, Einbaubescheinigungen und Parameterdateien der Programmiersoftware. Sie öffnen sie im Objekt mit dem Knopf <span class="ui">Dateien</span> an der Anlage, auch aus einer laufenden Prüfung. Die Ablage braucht Netz, auf dem Gerät wird nichts gespeichert.</p>
+    <ul>
+      <li><strong>Prüfer</strong> sehen die Dateien an und laden sie herunter. <strong>Planer und Admins</strong> laden außerdem hoch, legen Ordner an, benennen um, verschieben und löschen.</li>
+      <li><strong>Hochladen</strong>: <span class="ui">Hochladen</span> wählen oder Dateien vom Rechner auf die Seite oder einen Ordner ziehen, auch mehrere auf einmal. Eine Datei darf bis zu 50 MB groß sein.</li>
+      <li><strong>Keine Programme</strong>: Ausführbare Dateien und Skripte (z. B. .exe, .msi, .bat, .js, .apk) lehnt die App ab, auch mit geänderter Endung oder in einem ZIP-Archiv. In andere Archivformate (z. B. 7z, rar) kann sie nicht hineinsehen. Ein Virenscanner ersetzt das nicht.</li>
+      <li><strong>Ansehen</strong>: Ein Tipp öffnet PDFs und Bilder direkt in der App. Alle anderen Dateien werden heruntergeladen.</li>
+      <li><strong>Ordnen</strong>: Der Knopf mit den drei Punkten zeigt <span class="ui">Umbenennen …</span>, <span class="ui">Verschieben …</span> und <span class="ui">Löschen</span>. Am Rechner ziehen Sie Dateien und Ordner auch mit der Maus auf einen Ordner oder in die Pfadzeile darüber. Verschieben geht nur innerhalb der Anlage.</li>
+      <li><strong>Fassungen</strong>: Laden Sie eine Datei mit einem Namen hoch, den es im Ordner schon gibt, wird sie die neue Fassung. Die bisherige bleibt erhalten, siehe <span class="ui">Frühere Fassungen</span> im Menü der Datei.</li>
+      <li><strong>Papierkorb</strong>: Gelöschtes liegt unten auf der Seite im <span class="ui">Papierkorb</span>, den nur Planer und Admins sehen. Dort holen Sie es zurück oder löschen es endgültig. Nach 30 Tagen entfernt die App es, sobald ein Planer oder Admin eine Dateiablage öffnet. Löschen Sie die ganze Anlage, sind ihre Dateien sofort weg, ohne Papierkorb.</li>
+      <li><strong>Prüfberichte</strong> stehen automatisch im Ordner <span class="ui">Prüfberichte</span>, auch die bisherigen, die neueste Prüfung zuerst. Nach einer Revision finden Sie die älteren Stände unter <span class="ui">Frühere Fassungen</span>. Die Berichte lassen sich hier nicht ändern, verschieben oder löschen.</li>
+      <li><strong>Exporte</strong>: Exportieren Sie den Baum (Liniendiagramm) als PDF oder PNG oder die Elementliste einer Anlage als Excel oder CSV, legt die App die Datei zusätzlich im Ordner <span class="ui">Exporte</span> ab. Ein späterer Export wird zur neuen Fassung. Ohne Netz wird die Datei nur heruntergeladen.</li>
+      <li><strong>Dateien als ZIP</strong> lädt alle Dateien einer Anlage, eines Objekts oder eines Kunden samt Prüfberichten in ihrer aktuellen Fassung herunter, geordnet nach <em>Kunde / Objekt / Anlage / Ordner</em>. Der Knopf steht in der Ablage, beim Objekt und beim Kunden.</li>
+    </ul>
+    <p>Auf dem Server liegen die Dateien nach Kunde, Objekt und Anlage getrennt, aber unter Kennungen statt Namen. Mit eingerichteter <a href="#verschluesselung">Verschlüsselung</a> sind Inhalt, Datei- und Ordnernamen verschlüsselt. Die Dateiendung und die Größe bleiben für den Server lesbar.</p>
+
     <h3 id="anlagen-admin">Alle Anlagen und Export</h3>
     <p>Unter <span class="ui">Anlagen</span> sehen Sie alle Anlagen aller Kunden in einer Tabelle. Sie können filtern (Suche, Kunde, Typ, aktiv/stillgelegt) und per Klick auf die Spaltenköpfe sortieren. Die Liste zeigt auch offene Mängel je Anlage. <span class="ui">Export Excel</span> bzw. <span class="ui">Export CSV</span> lädt die gefilterten Anlagen mit allen Daten herunter, bei mehreren Arten auch mit Art und Anlagendaten. Bei Anlagen mit Leuchten oder Meldern führt der Knopf in der Typ-Spalte direkt zur Elementliste.</p>
     <figure class="breit"><img src="bilder/tueren.jpg" alt="Tabelle aller Anlagen mit Filtern und Export"><figcaption>Anlagen</figcaption></figure>
@@ -1234,7 +1265,7 @@
     <p>Unter <span class="ui">System</span> → <span class="ui">Gesamtliste</span> (nur Admins) steht der ganze Bestand in einer Liste: Kunden, Objekte, Anlagen und ihre Elemente (Melder, Leuchten …), z. B. als Übergabe an einen Kunden oder als Melderliste für einen Austausch.</p>
     <ul>
       <li><strong>Gestaffelt nach</strong>: Kreuzen Sie an, welche Ebenen die Liste zeigt – <em>Kunden</em>, <em>Objekte</em>, <em>Anlagen</em>, <em>Melder</em> bzw. <em>Elemente</em>, auch mehrere zugleich. Jede gewählte Ebene bekommt eigene Zeilen, darunter ihre Einträge. Kunde, Objekt und Anlage stehen in jeder Zeile mit. Nur „Melder“ ergibt eine flache Melderliste.</li>
-      <li><strong>Filter</strong>: <span class="ui">Kunden</span>, <span class="ui">Objekte</span> und (bei mehreren Anlagenarten) <span class="ui">Arten</span> wählen Sie aus einer Liste mit Suche, auch mehrere. <em>auch inaktive und stillgelegte</em> nimmt Stillgelegtes mit auf. Die gewählten Ebenen und dieser Haken bleiben auf dem Gerät gespeichert.</li>
+      <li><strong>Filter</strong>: <span class="ui">Kunden</span>, <span class="ui">Objekte</span> und (bei mehreren Anlagenarten) <span class="ui">Arten</span> wählen Sie aus einer Liste mit Suche, auch mehrere. <em>auch inaktive und stillgelegte</em> nimmt Stillgelegtes mit auf. Für die Melder allein wählen Sie daneben zwischen aktiven, stillgelegten und allen. Die gewählten Ebenen und dieser Haken bleiben auf dem Gerät gespeichert.</li>
       <li>Je Anlage bzw. Element zeigt die Liste <strong>Etikett oder Code</strong>, <strong>zuletzt geprüft</strong> mit Ergebnis und die <strong>nächste Prüfung</strong>. Das QR-Symbol daneben zeigt den QR-Code. Melder haben ihre eigene Fälligkeit, andere Elemente die ihrer Anlage.</li>
       <li><span class="ui">Export Excel</span> bzw. <span class="ui">Export CSV</span> lädt die Liste mit allen Daten der gewählten Ebenen herunter, auch wenn die Seite zunächst nur einen Teil der Zeilen zeigt. Statt des QR-Bilds steht im Export die Adresse aus dem QR-Code samt <a href="#etiketten">Mandantencode</a>.</li>
     </ul>
@@ -1284,7 +1315,7 @@
     </div>
     <ul>
       <li><strong>Etikett beschädigt oder verloren:</strong> Drucken Sie ein neues. Der Melder hat noch den alten Code. Ersetzen Sie ihn in der Melderliste (<span class="ui">Melder verwalten</span>, Melder anklicken) im Feld <em>Code (Aufkleber)</em> durch den neuen, den Sie eintippen. Danach findet ihn der Scan unter dem neuen Code.</li>
-      <li><strong>Melder getauscht:</strong> Der neue Melder bekommt seinen eigenen Code beim ersten Scan, der alte wird stillgelegt.</li>
+      <li><strong>Melder getauscht:</strong> Der neue Melder bekommt sein eigenes Etikett. Scannen Sie es im zweiten Schritt von <a href="#melder-tauschen">Melder tauschen</a>.</li>
     </ul>
 
     <h3 id="benutzer">Benutzer und Sachkunde</h3>
@@ -1431,7 +1462,7 @@
     <p><strong>Tausch abbrechen:</strong> Solange der Tausch nicht abgeschlossen ist, beendet <span class="ui">Tausch abbrechen</span> ihn wieder. Was schon mit dem neuen Schlüssel verschlüsselt ist, schlüsselt die App dabei zurück (das kann dauern, die Seite offen lassen). Danach gilt das bisherige Blatt weiter, die anderen Geräte sind wieder frei; das neue Blatt vernichten Sie.</p>
 
     <h3 id="datensicherung">Datensicherung</h3>
-    <p>Unter <span class="ui">Datensicherung</span> laden Sie ein vollständiges <strong>Backup als ZIP-Datei</strong> herunter: Kunden, Objekte, Anlagen mit Leuchten und Meldern, Typen, Prüfarten, Checklisten, Prüfungen, Mängel, Benutzer mit Sachkunde und Änderungsprotokoll. Auf Wunsch sind auch Fotos, Unterschriften, Sachkundenachweise und PDF-Protokolle enthalten. Bewahren Sie die Datei an einem sicheren Ort außerhalb des Geräts auf, z. B. auf einem Firmen-Laufwerk.</p>
+    <p>Unter <span class="ui">Datensicherung</span> laden Sie ein vollständiges <strong>Backup als ZIP-Datei</strong> herunter: Kunden, Objekte, Anlagen mit Leuchten und Meldern, Typen, Prüfarten, Checklisten, Prüfungen, Mängel, Benutzer mit Sachkunde und Änderungsprotokoll. Auf Wunsch sind auch Fotos, Unterschriften, Sachkundenachweise, PDF-Protokolle und die <a href="#dateien">Dateien der Anlagen</a> enthalten. Bewahren Sie die Datei an einem sicheren Ort außerhalb des Geräts auf, z. B. auf einem Firmen-Laufwerk.</p>
     <p><strong>Wiederherstellen</strong> ergänzt nur Datensätze und Dateien, die heute fehlen, z. B. versehentlich gelöschte Anlagen. Vorhandene Daten werden <strong>nie überschrieben oder gelöscht</strong>. Backups älterer Versionen der App lassen sich ebenfalls einspielen. Wiederhergestellte Zugänge haben kein Passwort. Setzen Sie es danach unter <span class="ui">Benutzer</span> neu.</p>
     <p>Mit eingerichteter <a href="#verschluesselung">Verschlüsselung</a> enthält das Backup Kunden, Objekte, Fotos, Unterschriften und Protokolle <strong>verschlüsselt</strong>, so wie sie auf dem Server liegen, dazu die Kennung der Verschlüsselung (nie den Schlüssel). Lesbar sind sie nur mit dem Schlüsselblatt; bewahren Sie beides getrennt auf. Zurückspielen geht in <strong>dieselbe Instanz</strong> oder in eine neu aufgesetzte, noch leere Instanz – am einfachsten eine, die bei der <a href="#ersteinrichtung">Ersteinrichtung</a> als „aus einem Backup wiederhergestellt“ angelegt wurde; hat sie schon ein eigenes Schlüsselblatt bekommen, aber noch keine Daten, übernimmt sie die Kennung des Backups, und ihr eigenes Blatt gilt nicht mehr. Ihr Gerät zeigt danach <span class="ui">Schlüssel scannen</span>, der Bericht der Wiederherstellung steht darunter. Alle Mitarbeiter scannen das ursprüngliche Schlüsselblatt. In eine andere Instanz mit Daten lehnt die App das Backup ab, ebenso ein Backup, das während eines Schlüsseltauschs entstand. Ein Backup mit unverschlüsselten Daten (von vor oder während der Umstellung) lässt sich nicht in eine Instanz mit aktiver Verschlüsselung zurückspielen; die App sagt das, bevor sie etwas schreibt.</p>
     <div class="box achtung">
@@ -1443,7 +1474,7 @@
     <h3 id="kundendaten-loeschen">Alle Kundendaten löschen</h3>
     <p>Unter <span class="ui">System ▸ Einstellungen ▸ Kundendaten löschen</span> leert ein Admin die ganze Instanz von Kundendaten, z. B. nach einer Testphase. Planer und Prüfer sehen den Punkt nicht, und auch der Server lässt die Löschung nur dem Admin zu.</p>
     <ul>
-      <li><strong>Gelöscht</strong> werden alle Kunden, Objekte, Anlagen mit ihren Elementen (Melder, Leuchten …), Prüfungen, Mängel, Fälligkeiten und Protokolle, dazu alle Fotos, Unterschriften und PDF-Protokolle im Speicher. Mit dem Häkchen <span class="ui">Auch alle Checklisten löschen</span> auch die Checklisten; die Prüfarten bleiben dann ohne Checkliste, bis Sie ihnen neue zuordnen.</li>
+      <li><strong>Gelöscht</strong> werden alle Kunden, Objekte, Anlagen mit ihren Elementen (Melder, Leuchten …) und Dateien, Prüfungen, Mängel, Fälligkeiten und Protokolle, dazu alle Fotos, Unterschriften und PDF-Protokolle im Speicher. Mit dem Häkchen <span class="ui">Auch alle Checklisten löschen</span> auch die Checklisten; die Prüfarten bleiben dann ohne Checkliste, bis Sie ihnen neue zuordnen.</li>
       <li><strong>Erhalten</strong> bleiben Benutzer, Einstellungen (Firmendaten, Erscheinungsbild, Rechtstexte, Verschlüsselung), Anlagentypen, Prüfarten und Etiketten. Die Etiketten werden von ihren Anlagen gelöst und sind danach wieder frei. Die Protokollnummern zählen weiter.</li>
     </ul>
     <ol class="schritte">

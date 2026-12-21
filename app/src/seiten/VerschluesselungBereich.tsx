@@ -249,7 +249,7 @@ export function VerschluesselungBereich() {
         {status}
       </div>
       <p className="text-sm text-slate-600">
-        {t('Kunden, Objekte, Namen der Unterzeichner, Ansprechpartner sowie alle Fotos, Unterschriften, Protokolle und Sachkundenachweise werden im Browser mit dem Firmenschlüssel dieser Instanz verschlüsselt. Der Server – und damit auch der Hoster – sieht nur Geheimtext. Den Schlüssel gibt es nur auf dem')}
+        {t('Kunden, Objekte, Namen der Unterzeichner, Ansprechpartner sowie alle Fotos, Unterschriften, Protokolle, Sachkundenachweise und Dateien der Anlagen werden im Browser mit dem Firmenschlüssel dieser Instanz verschlüsselt. Der Server – und damit auch der Hoster – sieht nur Geheimtext. Den Schlüssel gibt es nur auf dem')}
         <strong> {t('Schlüsselblatt')}</strong> {t('und auf den Geräten der Mitarbeiter, die es einmal gescannt haben.')}
       </p>
       <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900" data-blatt-hinweis>
@@ -386,7 +386,7 @@ export function VerschluesselungBereich() {
           ) : (
             <div className="space-y-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">
               <p>
-                <strong>{t('Verschlüsselung abschalten?')}</strong> {t('Kunden, Objekte, Unterzeichner, Ansprechpartner sowie alle Fotos, Unterschriften, Protokolle und Sachkundenachweise werden entschlüsselt und sind danach')}
+                <strong>{t('Verschlüsselung abschalten?')}</strong> {t('Kunden, Objekte, Unterzeichner, Ansprechpartner sowie alle Fotos, Unterschriften, Protokolle, Sachkundenachweise und Dateien der Anlagen werden entschlüsselt und sind danach')}
                 {' '}<strong>{t('für den Hoster wieder lesbar')}</strong>. {t('Das dauert je nach Menge an Fotos und PDFs Minuten bis Stunden; die anderen Geräte arbeiten währenddessen weiter und löschen danach ihren Schlüssel.')}
               </p>
               <p>{t('Das Schlüsselblatt bitte weiter aufbewahren: ältere Datensicherungen sind nur damit lesbar.')}</p>

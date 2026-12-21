@@ -1,6 +1,6 @@
 // Baumansicht der Elemente einer Anlage: Anlage → Gruppen (Meldergruppen / Linien, Stromkreise …) → Elemente (Melder …).
 // Reine Logik ohne Oberfläche, damit sie sich testen lässt (src/components/ElementBaum.tsx zeichnet den Baum).
-import { elementVergleich, freieNummern, gruppenListe, naechsteNummer, nummernReihe, type ElementKurz } from './elemente'
+import { elementVergleich, imAktivFilter, freieNummern, gruppenListe, naechsteNummer, nummernReihe, type AktivFilter, type ElementKurz } from './elemente'
 
 type Kurz = Pick<ElementKurz, 'id' | 'gruppe' | 'nummer' | 'aktiv'>
 
@@ -16,8 +16,8 @@ export interface Ast<E extends Kurz> {
  * Äste des Baums: jede angelegte oder verwendete Gruppe der Reihe nach (Linie 2 vor Linie 10), darin die Elemente nach
  * Nummer. Elemente ohne Gruppe bilden einen eigenen Ast am Ende, aber nur, wenn es solche gibt.
  */
-export function baumAeste<E extends Kurz>(gruppen: string[], elemente: E[], stillgelegte: boolean): Ast<E>[] {
-  const sichtbar = elemente.filter((e) => stillgelegte || e.aktiv)
+export function baumAeste<E extends Kurz>(gruppen: string[], elemente: E[], filter: AktivFilter): Ast<E>[] {
+  const sichtbar = elemente.filter((e) => imAktivFilter(e, filter))
   const namen = gruppenListe(gruppen, sichtbar)
   const aeste: Ast<E>[] = namen.map((name) => ({ name, elemente: [], aktiv: 0 }))
   const je = new Map(aeste.map((a) => [a.name, a]))
@@ -26,7 +26,7 @@ export function baumAeste<E extends Kurz>(gruppen: string[], elemente: E[], stil
     const ast = e.gruppe ? je.get(e.gruppe) : (ohne ??= { name: null, elemente: [], aktiv: 0 })
     if (!ast) continue
     if (e.aktiv) ast.aktiv++
-    if (stillgelegte || e.aktiv) ast.elemente.push(e)
+    if (imAktivFilter(e, filter)) ast.elemente.push(e)
   }
   for (const a of aeste) a.elemente.sort(elementVergleich)
   if (ohne && ohne.elemente.length) {

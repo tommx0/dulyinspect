@@ -2,18 +2,20 @@ import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react'
 import { Formular } from '../../components/Formular'
 import { useGruppeAuswahl } from '../../components/GruppeAuswahl'
 import { ersteFreieKnopf, typAusWerten, typFelder, typStart } from '../../components/elementFelder'
-import { datum, Dialog, Fehler } from '../../components/ui'
+import { MelderTausch } from '../../components/MelderTausch'
+import { Badge, datum, Dialog, Fehler } from '../../components/ui'
 import type { Eigenschaften, ElementDefinition } from '../../lib/anlagenarten'
 import { austauschStatus, austauschText } from '../../lib/austausch'
 import { STUFEN, type Stufe } from '../../lib/checkliste'
 import { altmaengelJeElement, elementEinzahl, elementName, elementVergleich, gebaeudeListe, gebaeudeVon, gruppenListe, lageText, typenVorhanden, type GruppeLage, type Vorschlag } from '../../lib/elemente'
+import { nachfolgerJe } from '../../lib/elementTausch'
 import { etagenRang } from '../../lib/sortierung'
 import { messungenFuer, messwerteKurz, messwerteLesen } from '../../lib/messwerte'
 import { scanAuswerten, type CodeErgebnis } from '../../lib/herstellercode'
 import { codeAnzeige } from '../../lib/melderCode'
 import { fehlertext } from '../../lib/supabase'
 import { t } from '../../lib/sprache'
-import { codeSuchen, elementAnlegen, elementErgebnisLoeschen, elementErgebnisSetzen, elementeIo } from '../../offline/aktionen'
+import { codeSuchen, elementAnlegen, elementErgebnisLoeschen, elementErgebnisSetzen, elementeIo, elementTauschen } from '../../offline/aktionen'
 import type { Element, ElementErgebnis, Mangel, Pruefung } from '../../offline/db'
 import { ElementMessung } from './ElementMessung'
 import { MelderDauerscan } from './MelderDauerscan'
@@ -22,7 +24,7 @@ import { Auswahl } from '../../components/Auswahl'
 
 const QrScanner = lazy(() => import('../../components/QrScanner'))
 
-type Anzeige = 'vorschlag' | 'alle' | 'offen'
+type Anzeige = 'vorschlag' | 'alle' | 'offen' | 'stillgelegt'
 const FARBE: Record<ElementErgebnis['status'], string> = {
   io: 'bg-green-600 text-white', defekt: 'bg-red-600 text-white', nicht_zugaenglich: 'bg-slate-500 text-white',
 }
@@ -65,6 +67,7 @@ export function ElementePruefung({ pruefung, def, elemente, gruppen: lagen = [],
   const [fehler, setFehler] = useState('')
   const [scannen, setScannen] = useState(false)
   const [dauer, setDauer] = useState(false)
+  const [tausch, setTausch] = useState<Element | 'scan' | null>(null)
   const [fokusId, setFokusId] = useState<string | null>(null)
   const [hinweis, setHinweis] = useState('')
   const [neuerCode, setNeuerCode] = useState<CodeErgebnis | null>(null)
@@ -74,11 +77,13 @@ export function ElementePruefung({ pruefung, def, elemente, gruppen: lagen = [],
   const altmangel = useMemo(() => altmaengelJeElement(maengel, pruefung.id), [maengel, pruefung.id])
 
   const aktiv = useMemo(() => elemente.filter((e) => e.aktiv).sort(elementVergleich), [elemente])
+  const stillgelegt = useMemo(() => elemente.filter((e) => !e.aktiv).sort(elementVergleich), [elemente])
+  const ersatz = useMemo(() => nachfolgerJe(elemente), [elemente])
   const typen = useMemo(() => typenVorhanden(elemente), [elemente])
   // Eine hier neu angelegte Gruppe gilt bis zum ersten Element darin; die Datenbank trägt sie dann in die Liste ein (auch offline)
   const gruppeAuswahl = useGruppeAuswahl(def.gruppe, useMemo(() => gruppenListe(angelegt, elemente), [angelegt, elemente]))
-  const sichtbar = aktiv.filter((e) => imGebaeude(e) &&
-    (anzeige === 'alle' || (anzeige === 'vorschlag' ? vorschlag.ids.has(e.id) || ergebnisVon.has(e.id) : !ergebnisVon.has(e.id))) &&
+  const sichtbar = (anzeige === 'stillgelegt' ? stillgelegt : aktiv).filter((e) => imGebaeude(e) &&
+    (anzeige === 'alle' || anzeige === 'stillgelegt' || (anzeige === 'vorschlag' ? vorschlag.ids.has(e.id) || ergebnisVon.has(e.id) : !ergebnisVon.has(e.id))) &&
     (!suche.trim() || `${e.gruppe ?? ''} ${e.nummer} ${e.ort ?? ''} ${e.code ?? ''}`.toLowerCase().includes(suche.trim().toLowerCase())))
   const gruppen = useMemo(() => {
     const m = new Map<string, Element[]>()
@@ -146,6 +151,7 @@ export function ElementePruefung({ pruefung, def, elemente, gruppen: lagen = [],
   }, [def, pruefung.anlage_id])
   const beiScan = useCallback((inhalt: string) => { void erkannt(inhalt) }, [erkannt])
 
+  const offeneMaengel = (e: Element) => maengel.filter((m) => m.element_id === e.id && m.status === 'offen')
   const fokus = fokusId ? aktiv.find((e) => e.id === fokusId) : undefined
   const austausch = (e: Element) => ((e.eigenschaften ?? {}) as Eigenschaften).austausch
   const austauschHinweis = (e: Element) => {
@@ -200,10 +206,15 @@ export function ElementePruefung({ pruefung, def, elemente, gruppen: lagen = [],
             <button type="button" className="btn-sekundaer w-full py-3 sm:w-auto" onClick={() => { setHinweis(''); setDauer(true) }} data-dauerscan-start>
               {t('Dauerscan')}
             </button>
+            {def.tausch && aktiv.length > 0 && (
+              <button type="button" className="btn-sekundaer w-full py-3 sm:w-auto" onClick={() => { setHinweis(''); setTausch('scan') }} data-tausch-start>
+                {t('{element} tauschen', { element: def.einzahl })}
+              </button>
+            )}
           </div>
         )}
         {hinweis && <p role="status" className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" data-scan-hinweis>{hinweis}</p>}
-        {aktiv.length > 0 && (
+        {elemente.length > 0 && (
           <div className="flex flex-wrap gap-2">
             <input type="search" className="mt-0 max-w-48" placeholder={t('Nummer suchen …')} value={suche} onChange={(e) => setSuche(e.target.value)}
               aria-label={t('{einzahl} suchen', { einzahl: def.einzahl })} />
@@ -212,6 +223,7 @@ export function ElementePruefung({ pruefung, def, elemente, gruppen: lagen = [],
               {nurFaellige && <option value="vorschlag">{t('fällige {mehrzahl}', { mehrzahl: def.mehrzahl })}</option>}
               <option value="alle">{t('alle {mehrzahl}', { mehrzahl: def.mehrzahl })}</option>
               <option value="offen">{t('ohne Ergebnis')}</option>
+              {stillgelegt.length > 0 && <option value="stillgelegt">{t('stillgelegte {elemente}', { elemente: def.mehrzahl })}</option>}
             </Auswahl>
             {mitGebaeude && (
               <Auswahl className="mt-0 w-auto" value={gebaeude} onChange={(e) => setGebaeude(e.target.value)} aria-label={t('Gebäude')}>
@@ -246,6 +258,7 @@ export function ElementePruefung({ pruefung, def, elemente, gruppen: lagen = [],
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {statusKnoepfe(fokus)}
+            {def.tausch && !nurLesen && <button type="button" className="btn-sekundaer" onClick={() => setTausch(fokus)}>{t('Tauschen …')}</button>}
             {!nurLesen && <button type="button" className="btn-sekundaer" onClick={() => { setHinweis(''); setScannen(true) }}>{t('Nächsten scannen')}</button>}
           </div>
         </div>
@@ -254,14 +267,14 @@ export function ElementePruefung({ pruefung, def, elemente, gruppen: lagen = [],
       {gruppen.map(([gruppe, liste]) => {
         const offen = liste.filter((e) => !ergebnisVon.has(e.id))
         // „Alle i.O.“ nur für Elemente ohne Messungen – gemessen wird einzeln; mit offenem Mangel wird einzeln nachgeprüft
-        const ohneMessung = offen.filter((e) => !mitMessung(e) && !altmangel.has(e.id))
+        const ohneMessung = offen.filter((e) => e.aktiv && !mitMessung(e) && !altmangel.has(e.id))
         return (
           <div key={gruppe} data-gruppe={gruppe}>
             <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-2 text-sm">
               <span className="font-medium">{gruppe ? `${def.gruppe} ${gruppe}` : t('Ohne {gruppe}', { gruppe: def.gruppe })}
                 {lageText(lageVon(gruppe)) && <span className="font-normal text-slate-500"> · {lageText(lageVon(gruppe))}</span>}</span>
               <span className="flex items-center gap-2">
-                <span className="text-slate-500">{liste.length - offen.length}/{liste.length}</span>
+                <span className="text-slate-500">{anzeige === 'stillgelegt' ? liste.length : `${liste.length - offen.length}/${liste.length}`}</span>
                 {!nurLesen && ohneMessung.length > 0 && (
                   <button className="btn-sekundaer px-2 py-1 text-sm" onClick={() => void ausfuehren(() => elementeIo(pruefung, ohneMessung))}>
                     {t('Alle i.O. ({n})', { n: ohneMessung.length })}
@@ -274,21 +287,22 @@ export function ElementePruefung({ pruefung, def, elemente, gruppen: lagen = [],
                 const r = ergebnisVon.get(e.id)
                 const art = def.arten.find((a) => a.schluessel === e.elementart)?.name
                 return (
-                  <li key={e.id} className={`flex flex-wrap items-center gap-2 px-4 py-2 ${e.id === fokusId ? 'bg-amber-50' : altmangel.has(e.id) && !r ? 'bg-red-50' : ''}`} data-element={e.nummer}>
+                  <li key={e.id} className={`flex flex-wrap items-center gap-2 px-4 py-2 ${e.id === fokusId ? 'bg-amber-50' : e.aktiv && altmangel.has(e.id) && !r ? 'bg-red-50' : ''}`} data-element={e.nummer}>
                     <div className="min-w-32 flex-1">
                       <div className="font-medium">{elementEinzahl(e, def)} {e.nummer}</div>
+                      {!e.aktiv && <div className="text-xs text-slate-500">{[ersatz.has(e.id) && t('getauscht am {datum}', { datum: datum(ersatz.get(e.id)!.erstellt_am) }), e.code && codeAnzeige(e.code)].filter(Boolean).join(' · ')}</div>}
                       <div className="text-xs text-slate-500">{[art, e.ort].filter(Boolean).join(' · ')}</div>
-                      {def.codes && !e.code && <div className="text-xs text-slate-400">{t('noch ohne Code')}</div>}
-                      {austauschHinweis(e) && (
+                      {def.codes && !def.codesFreiwillig && e.aktiv && !e.code && <div className="text-xs text-slate-400">{t('noch ohne Code')}</div>}
+                      {e.aktiv && austauschHinweis(e) && (
                         <div className={`text-xs font-medium ${austauschHinweis(e)!.status === 'abgelaufen' ? 'text-red-700' : 'text-amber-800'}`}>{austauschHinweis(e)!.text}</div>
                       )}
                       {r && messwerteKurz(messungenFuer(def, e), messwerteLesen(r.messwerte)) && (
                         <div className="text-xs text-slate-600" data-messwerte>{messwerteKurz(messungenFuer(def, e), messwerteLesen(r.messwerte))}</div>
                       )}
-                      {mangelHinweis(e)}
+                      {e.aktiv && mangelHinweis(e)}
                       {r?.status === 'defekt' && <div className="text-xs text-red-700">{r.grund}{r.bemerkung ? ` – ${r.bemerkung}` : ''}</div>}
                     </div>
-                    {statusKnoepfe(e)}
+                    {e.aktiv ? statusKnoepfe(e) : <Badge>{t('stillgelegt')}</Badge>}
                   </li>
                 )
               })}
@@ -315,6 +329,23 @@ export function ElementePruefung({ pruefung, def, elemente, gruppen: lagen = [],
         {dauer && (
           <MelderDauerscan pruefung={pruefung} def={def} elemente={elemente} gruppeAuswahl={gruppeAuswahl} ergebnisVon={ergebnisVon} nurLesen={nurLesen} statusKnoepfe={statusKnoepfe}
             onZuordnen={(scan) => { setDauer(false); setNeuerCode(scan) }} />
+        )}
+      </Dialog>
+
+      <Dialog offen={tausch !== null} titel={t('{element} tauschen', { element: def.einzahl })} onSchliessen={() => setTausch(null)}>
+        {tausch && (
+          <MelderTausch simulation def={def} elemente={elemente} start={tausch === 'scan' ? undefined : tausch} sucheCode={codeSuchen}
+            mangel={(e) => offeneMaengel(e)[0]?.beschreibung}
+            onTauschen={async (alt, neuer, mangelBehoben) => {
+              try {
+                const e = await elementTauschen(alt, neuer, def, mangelBehoben ? offeneMaengel(alt).map((m) => m.id) : [])
+                // Als Nächstes den neuen prüfen: seine Karte steht nach dem Schließen oben
+                setFokusId(e.id)
+              } catch (x) {
+                return fehlertext(x)
+              }
+            }}
+            onFertig={() => setTausch(null)} />
         )}
       </Dialog>
 

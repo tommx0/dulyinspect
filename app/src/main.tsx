@@ -41,6 +41,7 @@ import Pruefprotokoll from './seiten/pruefen/Pruefprotokoll'
 import PruefenStart from './seiten/pruefen/PruefenStart'
 import ObjektPruefen from './seiten/pruefen/ObjektPruefen'
 import AnlagenPruefung from './seiten/pruefen/AnlagenPruefung'
+import AnlageDateien from './seiten/AnlageDateien'
 import AnlageElemente from './seiten/AnlageElemente'
 import AnlagenImport from './seiten/AnlagenImport'
 import AnlageSuche from './seiten/AnlageSuche'
@@ -89,6 +90,7 @@ const router = createHashRouter([
       { path: 'objektliste', element: <NurAdmin><ObjekteVerwaltung /></NurAdmin> },
       { path: 'anlagen', element: <NurAdmin><Anlagen /></NurAdmin> },
       { path: 'anlagen/:id/elemente', element: <NurAdmin><AnlageElemente /></NurAdmin> },
+      { path: 'anlagen/:id/dateien', element: <AnlageDateien /> },
       { path: 'anlagentypen', element: <NurAdmin><Anlagentypen /></NurAdmin> },
       { path: 'checklisten', element: <NurAdmin><Checklisten /></NurAdmin> },
       { path: 'checklisten/:id', element: <NurAdmin><ChecklisteEditor /></NurAdmin> },

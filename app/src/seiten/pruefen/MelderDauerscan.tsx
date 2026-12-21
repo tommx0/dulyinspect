@@ -50,7 +50,7 @@ export function MelderDauerscan({ pruefung, def, elemente, gruppeAuswahl, ergebn
   const [eintraege, setEintraege] = useState<DauerEintrag[]>([])
   /** Zuletzt gelesener Code, der noch auf das Ergebnis wartet – solange ist die Kamera aus */
   const [aktuell, setAktuell] = useState<DauerEintrag | null>(null)
-  const [anlegen, setAnlegen] = useState(() => !nurLesen && !aktiv.some((e) => e.code))
+  const [anlegen, setAnlegen] = useState(() => !nurLesen && !aktiv.some((e) => e.code) && !(def.codesFreiwillig && aktiv.length > 0))
   const [wohnung, setWohnung] = useState(() => letzteGruppe(aktiv) ?? '')
   const [vorgabe, setVorgabe] = useState(() => startVorgabe(def))
   const [vorgabenOffen, setVorgabenOffen] = useState(false)

@@ -20,6 +20,8 @@ export interface ArtFeld {
   spalten?: string[]
   /** Je Element verschieden (z. B. Seriennummer): beim Anlegen mehrerer Elemente nicht für alle vorgeben */
   einzeln?: boolean
+  /** Gehört zum Gerät, nicht zu seinem Platz (z. B. Einbaudatum): beim Tauschen nicht vom alten Element übernehmen */
+  geraet?: boolean
   /** Textfeld der Anlage: Auswahl aus den Werten der Anlagen derselben Art im Objekt, dazu „+ Neuer Eintrag …“ */
   vorhanden?: boolean
 }
@@ -71,6 +73,10 @@ export interface ElementDefinition {
   felder: ArtFeld[]
   /** Elemente tragen einen scanbaren Code (Aufkleber), z. B. Rauchwarnmelder: „Melder scannen“ in der Prüfung */
   codes?: boolean
+  /** Codes sind möglich, aber nicht üblich (Brandmeldeanlagen): Elemente ohne Code nicht als unvollständig markieren */
+  codesFreiwillig?: boolean
+  /** „Melder tauschen“: alten und neuen scannen, der neue übernimmt den Platz (src/lib/elementTausch.ts) */
+  tausch?: boolean
   /** Messwerte je Element in der Prüfung (Elektroprüfungen); außerhalb der Grenzwerte ist das Element defekt */
   messungen?: Messgroesse[]
   /** Spaltenüberschriften für den Import, die vor den allgemeinen gelten (z. B. „Verteiler“ → Gruppe, „Stromkreis“ → Nummer) */
@@ -216,6 +222,7 @@ export const ARTEN_DE: Record<ArtSchluessel, ArtDefinition> = {
     ],
     elemente: {
       einzahl: 'Melder', mehrzahl: 'Melder', gruppe: 'Meldergruppe', gruppeMehrzahl: 'Meldergruppen', nummerMitGruppe: true, ort: 'Installationsort',
+      codes: true, codesFreiwillig: true, tausch: true,
       arten: [
         { schluessel: 'rauchmelder', name: 'Rauchmelder (optisch)', kuerzel: ['om', 'orm', 'rm', 'rauch', 'optisch'] },
         { schluessel: 'waermemelder', name: 'Wärmemelder', kuerzel: ['wm', 'wärme', 'waerme', 'thermo'] },
@@ -241,7 +248,7 @@ export const ARTEN_DE: Record<ArtSchluessel, ArtDefinition> = {
       ],
       gruende: ['löst nicht aus', 'Prüfgas/Prüfwärme nicht erkannt', 'verschmutzt', 'beschädigt', 'Melder fehlt', 'Parallelanzeige defekt', 'sonstiger Defekt'],
       felder: [
-        { schluessel: 'einbau', text: 'Eingebaut am', typ: 'datum' },
+        { schluessel: 'einbau', text: 'Eingebaut am', typ: 'datum', geraet: true },
         { schluessel: 'verdeckt', text: 'In Zwischendecke / Doppelboden', typ: 'ja_nein' },
         BUSADRESSE,
       ],
@@ -259,6 +266,7 @@ export const ARTEN_DE: Record<ArtSchluessel, ArtDefinition> = {
     ],
     elemente: {
       einzahl: 'Melder', mehrzahl: 'Melder', gruppe: 'Meldergruppe', gruppeMehrzahl: 'Meldergruppen', nummerMitGruppe: true, ort: 'Installationsort',
+      codes: true, codesFreiwillig: true, tausch: true,
       arten: [
         { schluessel: 'bewegungsmelder', name: 'Bewegungsmelder', kuerzel: ['bm', 'pir', 'bewegung', 'dual'] },
         { schluessel: 'oeffnungsmelder', name: 'Öffnungsmelder (Magnetkontakt)', kuerzel: ['mk', 'öm', 'oem', 'magnet', 'öffnung', 'oeffnung', 'reed'] },
@@ -344,14 +352,14 @@ export const ARTEN_DE: Record<ArtSchluessel, ArtDefinition> = {
         { schluessel: 'co_melder', name: 'CO-Warnmelder', kuerzel: ['co', 'kohlenmonoxid'] },
         { schluessel: 'funkmodul', name: 'Funkmodul / Handtaster', kuerzel: ['funk', 'modul', 'handtaster', 'taster'] },
       ],
-      codes: true,
+      codes: true, tausch: true,
       gruende: ['kein Alarmton beim Test', 'Warnsignal (Batterie schwach / Störung)', 'Austauschdatum erreicht oder überschritten',
         'verschmutzt', 'überstrichen oder abgedeckt', 'beschädigt', 'Melder fehlt', 'Montageort ungeeignet',
         'Funkvernetzung gestört (löst andere Melder nicht aus)', 'sonstiger Defekt'],
       felder: [
-        { schluessel: 'seriennummer', text: 'Seriennummer', typ: 'text', einzeln: true },
-        { schluessel: 'einbau', text: 'Eingebaut am', typ: 'datum' },
-        { schluessel: 'austausch', text: 'Austauschdatum (laut Aufkleber)', typ: 'monat', hinweis: 'Monat und Jahr vom Aufkleber (Sanduhr), z. B. 06-2037; gespeichert wird der Monatsletzte' },
+        { schluessel: 'seriennummer', text: 'Seriennummer', typ: 'text', einzeln: true, geraet: true },
+        { schluessel: 'einbau', text: 'Eingebaut am', typ: 'datum', geraet: true },
+        { schluessel: 'austausch', text: 'Austauschdatum (laut Aufkleber)', typ: 'monat', geraet: true, hinweis: 'Monat und Jahr vom Aufkleber (Sanduhr), z. B. 06-2037; gespeichert wird der Monatsletzte' },
         { schluessel: 'funk', text: 'Funkvernetzt', typ: 'ja_nein' },
       ],
     },

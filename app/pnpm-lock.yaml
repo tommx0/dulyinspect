@@ -195,6 +195,9 @@ importers:
       lucide-react:
         specifier: 1.48.0
         version: 1.48.0(react@19.3.0)
+      pdfjs-dist:
+        specifier: ^6.3.289
+        version: 6.3.289
       pdfmake:
         specifier: ^0.3.11
         version: 0.3.11
@@ -244,9 +247,6 @@ importers:
       oxlint:
         specifier: ^1.81.0
         version: 1.86.0
-      pdfjs-dist:
-        specifier: ^6.3.289
-        version: 6.3.289
       supabase:
         specifier: ^2.118.0
         version: 2.118.0

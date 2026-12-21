@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../auth'
+import { DateienExport } from '../components/DateienKnopf'
 import { Formular, type FeldDef } from '../components/Formular'
 import { Pruefungsverlauf } from '../components/Pruefungsverlauf'
 import { Lesbar } from '../components/Lesbar'
@@ -48,7 +49,10 @@ export default function KundeDetail() {
     <Seite
       titel={<><Lesbar>{k.name}</Lesbar> {!k.aktiv && <Badge>{t('inaktiv')}</Badge>}</>}
       zurueck={{ zu: '/kunden', text: t('Kunden') }}
-      aktionen={istAdmin && <button className="btn-sekundaer" onClick={() => setBearbeiten(true)}>{t('Bearbeiten')}</button>}
+      aktionen={<>
+        <DateienExport umfang={{ kunde: id }} />
+        {istAdmin && <button className="btn-sekundaer" onClick={() => setBearbeiten(true)}>{t('Bearbeiten')}</button>}
+      </>}
     >
       <div className="karte grid gap-x-6 gap-y-1 p-4 text-sm sm:grid-cols-2">
         <div><span className="text-slate-500">{t('Adresse:')}</span> {[k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ') || '–'}</div>

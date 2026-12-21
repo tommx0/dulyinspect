@@ -159,6 +159,14 @@ export function dateiCacheLeeren() {
 }
 beiSchluesselwechsel(dateiCacheLeeren)
 
+/** Wie holen(), ohne die Datei für die Sitzung aufzuheben – für große Dateien (Dateiablage der Anlagen). */
+export async function holenOhneSpeicher(bucket: string, pfad: string): Promise<Blob> {
+  if (istVerschluesselterBucket(bucket)) bereit()  // gesperrt: gar nicht erst laden
+  const { data, error } = await supabase.storage.from(bucket).download(pfad)
+  if (error || !data) throw error ?? new Error(t('Datei nicht gefunden'))
+  return istVerschluesselterBucket(bucket) ? dateiEntschluesseln(bucket, pfad, data) : data
+}
+
 /**
  * Datei holen und entschlüsseln (Typ wie vor dem Verschlüsseln: PDF, PNG, JPEG, WebP). Wirft DateiNichtLesbar bzw. den
  * Fehler von Storage (Netz, nicht gefunden). Andere Buckets (branding) unverändert.
@@ -172,12 +180,7 @@ export function holen(bucket: string, pfad: string): Promise<Blob> {
     cache.set(k, vorhanden)
     return vorhanden
   }
-  const p = (async () => {
-    if (istVerschluesselterBucket(bucket)) bereit()  // gesperrt: gar nicht erst laden
-    const { data, error } = await supabase.storage.from(bucket).download(pfad)
-    if (error || !data) throw error ?? new Error(t('Datei nicht gefunden'))
-    return istVerschluesselterBucket(bucket) ? dateiEntschluesseln(bucket, pfad, data) : data
-  })()
+  const p = holenOhneSpeicher(bucket, pfad)
   cache.set(k, p)
   p.catch(() => { if (cache.get(k) === p) cache.delete(k) })
   verdraengen()

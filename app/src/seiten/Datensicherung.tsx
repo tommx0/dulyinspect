@@ -103,7 +103,7 @@ export default function Datensicherung() {
         </p>
         <label className="flex items-center gap-2 font-normal">
           <input type="checkbox" checked={mitDateien} onChange={(e) => setMitDateien(e.target.checked)} />
-          {t('Fotos, Unterschriften, Sachkundenachweise und PDF-Protokolle einschließen (größer, aber vollständig)')}
+          {t('Fotos, Unterschriften, Sachkundenachweise, PDF-Protokolle und Dateien der Anlagen einschließen (größer, aber vollständig)')}
         </label>
         <button className="btn-primaer" disabled={laeuft} onClick={() => void sichern()}>{t('Backup herunterladen')}</button>
       </section>

@@ -24,9 +24,14 @@ export interface ElementPruefart {
 
 const zahlenfolge = (a: string, b: string) => a.localeCompare(b, 'de', { numeric: true })
 
-/** Nach Gruppe, dann Nummer (Zahlen als Zahlen: 2 vor 10). */
-export function elementVergleich(a: Pick<ElementKurz, 'gruppe' | 'nummer'>, b: Pick<ElementKurz, 'gruppe' | 'nummer'>): number {
-  return zahlenfolge(a.gruppe ?? '', b.gruppe ?? '') || zahlenfolge(a.nummer, b.nummer)
+/** Welche Elemente eine Liste zeigt */
+export type AktivFilter = 'aktiv' | 'stillgelegt' | 'alle'
+export const imAktivFilter = (e: { aktiv: boolean }, f: AktivFilter) => f === 'alle' || e.aktiv === (f === 'aktiv')
+
+type Platz = Pick<ElementKurz, 'gruppe' | 'nummer'> & { aktiv?: boolean }
+/** Nach Gruppe, dann Nummer (Zahlen als Zahlen: 2 vor 10); an derselben Stelle das aktive vor den stillgelegten. */
+export function elementVergleich(a: Platz, b: Platz): number {
+  return zahlenfolge(a.gruppe ?? '', b.gruppe ?? '') || zahlenfolge(a.nummer, b.nummer) || Number(a.aktiv === false) - Number(b.aktiv === false)
 }
 
 /**

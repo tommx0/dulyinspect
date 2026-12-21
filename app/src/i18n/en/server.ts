@@ -318,4 +318,14 @@ export const SERVER: Record<string, string> = {
   // Prüfdatum einer Nacherfassung
   'Das Prüfdatum darf nicht in der Zukunft liegen': 'The inspection date must not be in the future',
   'Bitte das Prüfdatum prüfen: Es liegt vor dem Jahr 2000': 'Please check the inspection date: it is before the year 2000',
+  // Melder tauschen (20261221090000_element_tausch.sql)
+  'Der alte Melder gehört nicht zu dieser Anlage': 'The old detector does not belong to this system',
+  'Keine Berechtigung, den alten Melder stillzulegen': 'No permission to decommission the old detector',
+  // Dateiablage je Anlage (20261221100000_anlage_dateien.sql)
+  'Nur Admins und Planer dürfen Dateien ändern': 'Only admins and planners may change files',
+  'Dateien und Ordner bleiben bei ihrer Anlage': 'Files and folders stay with their system',
+  'Der Ordner gehört nicht zu dieser Anlage': 'The folder does not belong to this system',
+  'Ein Ordner lässt sich nicht in sich selbst verschieben': 'A folder cannot be moved into itself',
+  'Dieser Dateityp ist nicht erlaubt': 'This file type is not allowed',
+  'Der Speicherort gehört nicht zu dieser Anlage': 'The storage location does not belong to this system',
 }

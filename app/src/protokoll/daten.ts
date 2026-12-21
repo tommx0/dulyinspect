@@ -192,6 +192,8 @@ export function elementeFuerProtokoll(
     return etagenRang(x?.etage) - etagenRang(y?.etage)
   }
   const geprueft = elemente.filter((e) => ergebnisVon.has(e.id)).sort((a, b) => lageVergleich(a, b) || elementVergleich(a, b))
+  // Freiwillige Codes (Brandmeldeanlagen): die Spalte nur, wenn ein geprüftes Element einen trägt
+  const mitCode = def.codes && (!def.codesFreiwillig || geprueft.some((e) => e.code))
   // Spalten der Messwert-Tabelle: Messungen der Art in ihrer Reihenfolge, soweit sie für ein geprüftes Element gelten
   const gelten = new Set(geprueft.flatMap((e) => messungenFuer(def, e).map((m) => m.schluessel)))
   const spalten = (def.messungen ?? []).filter((m) => gelten.has(m.schluessel))
@@ -208,7 +210,7 @@ export function elementeFuerProtokoll(
       const fuerElement = new Map(messungenFuer(def, e).map((m) => [m.schluessel, m]))
       const wo = lageText(lage(e.gruppe))
       return { gruppe: e.gruppe && wo ? `${e.gruppe} (${wo})` : e.gruppe, nummer: e.nummer, art: def.arten.find((a) => a.schluessel === e.elementart)?.name ?? null, ort: e.ort,
-        ...(def.codes ? { code: e.code ?? null } : {}),
+        ...(mitCode ? { code: e.code ?? null } : {}),
         status: r.status as 'io' | 'defekt' | 'nicht_zugaenglich', grund: r.grund, bemerkung: r.bemerkung,
         ...(def.messungen ? { messwerte: Object.fromEntries(spalten.map((s) => {
           const m = fuerElement.get(s.schluessel)

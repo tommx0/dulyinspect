@@ -13,6 +13,7 @@ import { AnweisungEingabe } from './AnweisungEingabe'
 import { ElementePruefung } from './ElementePruefung'
 import { EtikettZuweisen } from './Etikett'
 import { artDefinition, feldText, type Eigenschaften } from '../../lib/anlagenarten'
+import { DateienKnopf } from '../../components/DateienKnopf'
 import { ArtSymbol, PruefartChip } from '../../components/Symbole'
 import { Badge, datum, Dialog, Fehler, Laden, Seite } from '../../components/ui'
 import { istMangel, istSichtbar, mangelText, nachAbschnitt, STUFEN, wirksam, type Punkt, type Stufe } from '../../lib/checkliste'
@@ -421,6 +422,7 @@ export default function AnlagenPruefung() {
           </div>
         </div>
         <div className="text-slate-500">{d.typName} · {t('Checkliste v{version}', { version: version.version })}{d.einschlussVersion ? ` · ${t('inkl. {pruefart} v{version}', { pruefart: d.einschlussName ?? '', version: d.einschlussVersion.version })}` : ''}{anlage.letzte_pruefung_am ? ` · ${t('zuletzt geprüft {datum}', { datum: datum(anlage.letzte_pruefung_am) })}` : ''}</div>
+        {online && <div className="pt-1"><DateienKnopf anlageId={anlage.id} klein zurueck={{ zu: `/pruefen/p/${pid}`, text: t('Zur Prüfung') }} /></div>}
         {/* Bestand (Rauchwarnmelder, Geräte): keine Stammdaten, nur die Elemente */}
         {!istBestandArt(d.typArt) && <>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 pt-1" data-anlagendaten>

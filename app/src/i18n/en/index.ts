@@ -14,8 +14,10 @@ import { SERVER } from './server'
 import { EINHEITLICH } from './einheitlich'
 import { BAUM } from './baum'
 import { CHECKLISTEN } from './checklisten'
+import { DATEIEN } from './dateien'
 
 export const EN: Record<string, string> = {
+  ...DATEIEN,
   ...ALLGEMEIN,
   ...SEITENA,
   ...SEITENB,

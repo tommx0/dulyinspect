@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { DateiKnoepfe } from '../components/DateiKnoepfe'
 import { ArtSymbol, ObjektSymbol } from '../components/Symbole'
 import { Badge, Dialog, Fehler, Laden, Leer, Seite } from '../components/ui'
+import { Auswahl } from '../components/Auswahl'
 import { artDefinition } from '../lib/anlagenarten'
 import { tb, useAnlagenarten } from '../lib/begriffe'
 import { gebietsschema, t, tMeldung } from '../lib/sprache'
@@ -14,6 +15,7 @@ import {
   EBENEN, ERGEBNIS, elementBegriff, naechsteText, spalten, tabelle, tag, zeilenBauen,
   type Anlage, type Daten, type Ebene, type Element, type Kunde, type Objekt, type Zeile,
 } from '../lib/gesamtliste'
+import type { AktivFilter } from '../lib/elemente'
 import { eigenerMandantencode } from '../lib/mandantencode'
 import { nameVergleich } from '../lib/sortierung'
 import { supabase } from '../lib/supabase'
@@ -25,15 +27,16 @@ const SPEICHER = 'tuerpruefung:gesamtliste'
 /** So viele Zeilen zeigt die Seite zunächst (der Export enthält immer alle). */
 const ANZEIGE = 500
 
-type Einstellung = { ebenen: Ebene[]; inaktive: boolean }
+type Einstellung = { ebenen: Ebene[]; inaktive: boolean; elemente: AktivFilter }
 
 function geladen(): Einstellung {
   try {
     const x = JSON.parse(localStorage.getItem(SPEICHER) ?? 'null') as Einstellung | null
     const ebenen = (x?.ebenen ?? []).filter((e) => EBENEN.includes(e))
-    if (ebenen.length) return { ebenen, inaktive: !!x?.inaktive }
+    // Vor 2.101.0 gab es nur den Haken; er zeigte auch stillgelegte Elemente
+    if (ebenen.length) return { ebenen, inaktive: !!x?.inaktive, elemente: x?.elemente ?? (x?.inaktive ? 'alle' : 'aktiv') }
   } catch { /* nicht verfügbar */ }
-  return { ebenen: [...EBENEN], inaktive: false }
+  return { ebenen: [...EBENEN], inaktive: false, elemente: 'aktiv' }
 }
 
 async function laden(): Promise<{ data: Daten; error: null }> {
@@ -95,8 +98,8 @@ export default function Gesamtliste() {
   // Gewählte Objekte, die nicht mehr zur Kundenauswahl passen, zählen nicht
   const objekteWirksam = useMemo(() => objekte.filter((o) => objektOptionen.some((x) => x.wert === o)), [objekte, objektOptionen])
 
-  const zeilen = useMemo(() => (d ? zeilenBauen(d, { ebenen, kunden, objekte: objekteWirksam, arten: artWahl, inaktive: e.inaktive },
-    { adresse: DIREKTE_ADRESSE, mandantencode: eigenerMandantencode() }) : []), [d, ebenen, kunden, objekteWirksam, artWahl, e.inaktive])
+  const zeilen = useMemo(() => (d ? zeilenBauen(d, { ebenen, kunden, objekte: objekteWirksam, arten: artWahl, inaktive: e.inaktive, elemente: e.elemente },
+    { adresse: DIREKTE_ADRESSE, mandantencode: eigenerMandantencode() }) : []), [d, ebenen, kunden, objekteWirksam, artWahl, e.inaktive, e.elemente])
   const spaltenListe = useMemo(() => spalten(ebenen, element), [ebenen, element])
   const zaehler = useMemo(() => {
     const z: Record<Ebene, number> = { kunde: 0, objekt: 0, anlage: 0, element: 0 }
@@ -128,8 +131,15 @@ export default function Gesamtliste() {
           <MehrfachAuswahl text={t('Objekte')} alle={t('alle Objekte')} optionen={objektOptionen} gewaehlt={objekteWirksam} onWechsel={setObjekte} />
           {artOptionen.length > 1 && <MehrfachAuswahl text={t('Arten')} alle={t('alle Arten')} optionen={artOptionen} gewaehlt={artWahl} onWechsel={setArtWahl} />}
           <label className="flex items-center gap-2 font-normal">
-            <input type="checkbox" checked={e.inaktive} onChange={(x) => setE({ ...e, inaktive: x.target.checked })} /> {t('auch inaktive und stillgelegte')}
+            <input type="checkbox" checked={e.inaktive} onChange={(x) => setE({ ...e, inaktive: x.target.checked, elemente: x.target.checked ? 'alle' : 'aktiv' })} /> {t('auch inaktive und stillgelegte')}
           </label>
+          {element && ebenen.includes('element') && (
+            <Auswahl className="mt-0 w-auto" value={e.elemente} onChange={(x) => setE({ ...e, elemente: x.target.value as AktivFilter })} aria-label={t('{elemente} anzeigen', { elemente: ebenenText.element })}>
+              <option value="aktiv">{t('aktive {elemente}', { elemente: ebenenText.element })}</option>
+              <option value="stillgelegt">{t('stillgelegte {elemente}', { elemente: ebenenText.element })}</option>
+              <option value="alle">{t('aktive und stillgelegte')}</option>
+            </Auswahl>
+          )}
         </div>
       </div>
       <p className="text-sm text-slate-500" data-zaehler>
