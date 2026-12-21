@@ -749,4 +749,8 @@ export const LIB: Record<string, string> = {
   // Prüfstand übernehmen, Wartung mit Inspektion (docs/KONZEPT-MELDER-STARTSTAND-UND-KOMBITERMIN.md)
   'Datum „{wert}“ nicht lesbar (TT.MM.JJJJ)': 'Date “{wert}” not readable (DD.MM.YYYY)',
   '{pruefart} (inkl. {eingeschlossen})': '{pruefart} (incl. {eingeschlossen})',
+  // Fehler der Serverfunktionen (src/lib/funktionsfehler.ts)
+  'Der Server ist nicht erreichbar. Bitte die Verbindung prüfen.': 'The server cannot be reached. Please check the connection.',
+  'Die Serverfunktion „{funktion}“ ist auf diesem Server noch nicht eingerichtet.': 'The server function “{funktion}” has not been set up on this server yet.',
+  'Die Serverfunktion „{funktion}“ antwortet nicht (HTTP {status}). Bitte später erneut versuchen; bleibt der Fehler, hilft das Protokoll des Servers (Container-Log) weiter.': 'The server function “{funktion}” is not responding (HTTP {status}). Please try again later; if the error persists, check the server log (container log).',
 }

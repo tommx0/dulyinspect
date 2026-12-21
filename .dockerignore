@@ -6,3 +6,4 @@ docs
 test
 app/node_modules
 app/dist
+edge/node_modules

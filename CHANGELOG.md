@@ -7,6 +7,18 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.102.1 – 2026-12-21
+
+No database migration.
+
+- **Edge Functions start without internet access**: their npm packages are part of the image, with fixed
+  versions and checksums. Before, the container downloaded them on first use after every update; without
+  working DNS, mail settings, user administration and initial setup failed with "Edge Function returned a
+  non-2xx status code". Sending mail still needs DNS and access to the mail server.
+- If a server function does not respond, the app now says which one and with which HTTP status, instead of
+  the technical message.
+- The build checks these packages for known vulnerabilities and stops on high or critical ones.
+
 ## 2.102.0 – 2026-12-21
 
 File storage for every system, and replacing detectors by scan (2.101.0, not published separately).

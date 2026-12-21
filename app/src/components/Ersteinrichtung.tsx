@@ -5,19 +5,9 @@ import { herunterladen } from '../lib/csv'
 import { appName, useErscheinungsbild } from '../lib/erscheinungsbild'
 import { BLATT_HINWEIS, blattDateiname, blattPdf } from '../lib/schluesselblattPdf'
 import { t, tMeldung } from '../lib/sprache'
+import { funktionsfehler } from '../lib/funktionsfehler'
 import { fehlertext, supabase } from '../lib/supabase'
 import { ersteinrichtungSchluessel, type NeuerSchluessel } from '../lib/verschluesselung'
-
-/** Fehlertext aus der Antwort der Edge Function lesen, falls vorhanden. */
-async function funktionsfehler(error: unknown): Promise<string> {
-  const ctx = (error as { context?: Response }).context
-  if (ctx?.status === 404) return t('Die Funktion „ersteinrichtung“ ist auf diesem Server noch nicht eingerichtet.')
-  try {
-    const j = await ctx?.json()
-    if (j?.fehler) return tMeldung(j.fehler)
-  } catch { /* ignorieren */ }
-  return fehlertext(error)
-}
 
 /**
  * Erster Zugang einer neuen Instanz: Solange es keinen gibt, zeigt die Anmeldeseite dieses Formular.
@@ -71,7 +61,7 @@ export function Ersteinrichtung({ onAbgeschlossen }: { onAbgeschlossen: (hinweis
       body: { schluessel, name: name.trim(), email: email.trim(), passwort, zwei_faktor: zweiFaktor, ...(schluesselNeu ? { verschluesselung: schluesselNeu.kennung } : {}) },
     })
     if (error) {
-      const text = await funktionsfehler(error)
+      const text = await funktionsfehler(error, 'ersteinrichtung')
       setLaeuft(false)
       // Inzwischen eingerichtet (z. B. in einem anderen Fenster): zur normalen Anmeldung, Hinweis dort anzeigen
       if ((error as { context?: Response }).context?.status === 409) onAbgeschlossen(text)

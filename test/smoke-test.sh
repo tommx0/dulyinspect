@@ -7,6 +7,7 @@
 #        update, data and keys kept, permissions below storage/ repaired, xattr fallback (as on storage
 #        without extended attributes, e.g. Docker Desktop on a Mac).
 # Run 3: no ADMIN_PASSWORD – initial setup in the browser with the setup key from data/SETUP_KEY.txt.
+# Run 4: container without any network – setup with admin, every Edge Function starts (npm packages are in the image).
 # Cleans up afterwards.
 set -uo pipefail
 IMAGE=${1:-dulyinspect:latest}
@@ -15,7 +16,7 @@ FAILED=0
 ok() { echo "  ok      $1"; }
 fail() { echo "  FAILED  $1"; FAILED=$((FAILED + 1)); }
 check() { local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else fail "$name"; fi; }
-cleanup() { docker rm -f "$NAME" "$NAME-two" "$NAME-three" >/dev/null 2>&1; docker volume rm "$VOL" "$VOL-three" >/dev/null 2>&1; }
+cleanup() { docker rm -f "$NAME" "$NAME-two" "$NAME-three" "$NAME-four" >/dev/null 2>&1; docker volume rm "$VOL" "$VOL-three" "$VOL-four" >/dev/null 2>&1; }
 trap cleanup EXIT
 sql() { docker exec "$1" bash -c "source /usr/local/lib/instance/common.sh; psql_admin -c \"$2\""; }
 
@@ -172,5 +173,25 @@ check "initial setup with the key" bash -c "curl -fsS -X POST $B/functions/v1/er
 for _ in $(seq 1 15); do docker exec "$THREE" test -e /data/SETUP_KEY.txt || break; sleep 2; done
 check "key file deleted after the setup" bash -c "! docker exec $THREE test -e /data/SETUP_KEY.txt"
 check "commissioning open (new instance)" bash -c "[[ \$(docker exec $THREE bash -c 'source /usr/local/lib/instance/common.sh; psql_admin -c \"select inbetriebnahme from firma\"') == '{}' ]]"
+
+echo "Run 4: no network at all"
+FOUR="$NAME-four"; SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+docker run -d --name "$FOUR" --network none -v "$VOL-four:/data" -e APP_URL="$B" -e ADMIN_EMAIL=admin@smoke.test -e ADMIN_NAME="Smoke Test" \
+  -e ADMIN_PASSWORD=smoke-test-12345 -e ADMIN_CHANGE_PASSWORD=no "$IMAGE" >/dev/null
+if wait_for_log "$SINCE" "^Setup complete" "$FOUR"; then ok "offline: setup with admin"; else fail "offline: setup with admin"; fi
+# Every function has to answer itself; "function unavailable" (500) comes from the main service if one does not start
+offline() { # function body
+  docker exec "$FOUR" bash -c '. /data/secrets/instance.env; A=http://127.0.0.1:8080
+    T=$(curl -s "$A/auth/v1/token?grant_type=password" -H "apikey: $ANON_KEY" -H "Content-Type: application/json" \
+      -d "{\"email\":\"admin@smoke.test\",\"password\":\"smoke-test-12345\"}" | sed -n "s/.*\"access_token\":\"\([^\"]*\)\".*/\1/p")
+    curl -s -m 60 "$A/functions/v1/$1" -H "apikey: $ANON_KEY" -H "Authorization: Bearer $T" -H "Content-Type: application/json" -d "$2"' _ "$1" "$2"
+}
+check "offline: mail settings" grep -q '"schluessel":true' <(offline mail '{"aktion":"stand"}')
+check "offline: user administration" grep -q '"max":' <(offline admin-benutzer '{"aktion":"limit"}')
+for f in ersteinrichtung datenbank-aktualisieren mail-takt passwort-vergessen; do
+  check "offline: $f answers" grep -Eq '"(fehler|verfuegbar)"' <(offline "$f" '{"aktion":"verfuegbar"}')
+done
+check "offline: no package downloads" bash -c "! docker logs $FOUR 2>&1 | grep -q 'registry.npmjs.org'"
+check "functions not writable for the Edge Runtime" bash -c "[[ -z \$(docker exec -u edge $FOUR find /opt/functions -writable) ]]"
 
 echo; if (( FAILED )); then echo "$FAILED check(s) failed."; exit 1; fi; echo "All checks passed."

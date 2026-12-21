@@ -2,22 +2,13 @@ import { useEffect, useState } from 'react'
 import { backupDateiname, backupErstellen } from '../datensicherung/sicherung'
 import { herunterladen } from '../lib/csv'
 import { t, tMeldung } from '../lib/sprache'
+import { funktionsfehler } from '../lib/funktionsfehler'
 import { fehlertext, supabase } from '../lib/supabase'
 import { bestaetigen } from './Bestaetigung'
 
 type Migration = { version: string; name: string; sql: string; signatur: string }
 
 /** Fehlertext aus der Antwort der Edge Function; fehlt die Funktion auf dem Server, ein Hinweis aufs Einrichten. */
-async function funktionsfehler(error: unknown): Promise<string> {
-  const ctx = (error as { context?: Response }).context
-  if (ctx?.status === 404) return t('Die Funktion „datenbank-aktualisieren“ ist auf diesem Server noch nicht eingerichtet. Bitte einmal per Ausroll-Skript aktualisieren.')
-  try {
-    const j = await ctx?.json()
-    if (j?.fehler) return tMeldung(j.fehler)
-  } catch { /* ignorieren */ }
-  return fehlertext(error)
-}
-
 /**
  * Update-Assistent für Admins: spielt die Migrationen ein, die diese App-Version mitbringt und die Datenbank noch nicht hat.
  * Ausgeführt werden sie von der Edge Function „datenbank-aktualisieren“, und nur mit gültiger Signatur des Entwicklers
@@ -57,7 +48,7 @@ export function UpdateAssistent({ stand }: { stand: string }) {
     setFehler(''); setLaeuft(true)
     const { data, error } = await supabase.functions.invoke('datenbank-aktualisieren', { body: { migrationen: ausstehend } })
     setLaeuft(false)
-    if (error) return setFehler(await funktionsfehler(error))
+    if (error) return setFehler(await funktionsfehler(error, 'datenbank-aktualisieren'))
     setErgebnis((data as { eingespielt: string[] }).eingespielt)
   }
 

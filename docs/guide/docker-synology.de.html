@@ -98,8 +98,8 @@
   <tr><td>Arbeitsspeicher</td><td>Gemessen rund 500–600 MB im Betrieb. Empfohlen: mindestens 1,5 GB frei, also ein Gerät mit 2 GB RAM oder mehr (besser 4 GB).</td></tr>
   <tr><td>Speicherplatz</td><td>Image rund 1,9 GB; geladen werden rund 0,35 GB (aus der Registry oder als ZIP von GitHub, die entpackte <code>.tar</code> rund 1,2 GB), dazu die Daten: Datenbank anfangs unter 100 MB, Fotos und Protokolle je nach Nutzung. Dazu die Sicherungen.</td></tr>
   <tr><td>Docker</td><td>Linux: Docker Engine ab Version 24 mit dem Compose-Plugin. Synology: DSM 7.2 oder neuer mit dem Paket <b>Container Manager</b>.</td></tr>
-  <tr><td>Internet</td><td>Beim <b>ersten Start</b> und beim ersten Aufruf der Benutzerverwaltung lädt der Container Programmbibliotheken nach. Er braucht dann ausgehenden Internetzugang (Abschnitt 10).
-    Für Mails außerdem ausgehende Verbindungen zum Mailserver, meist Port 587 oder 465 (Abschnitt 4).</td></tr>
+  <tr><td>Internet</td><td>Für den Betrieb nicht nötig (ab App 2.102.1; ältere Versionen laden Programmbibliotheken nach).
+    Für Mails braucht der Container Namensauflösung (DNS) und ausgehende Verbindungen zum Mailserver, meist Port 587 oder 465 (Abschnitt 4).</td></tr>
   <tr><td>Adresse und Zertifikat</td><td>Ein Name wie <code>pruefung.firma.de</code>, der auf den Server zeigt, und ein Zertifikat (Let's Encrypt), für die Nutzung im Haus und unterwegs.</td></tr>
 </table>
 
@@ -481,8 +481,6 @@ docker compose logs -f</code></pre>
   <li><b>Mailversand:</b> Die automatischen Tests prüfen die Mail-Funktionen ohne Mailserver. Der Versand über einen echten Mailserver ist für dieses Image noch nicht getestet.</li>
   <li><b>Kein Demomodus, keine Vorschauversion:</b> Das Image ist für den Echtbetrieb gebaut. Es gibt keinen Hinweis und kein Wasserzeichen „Vorschauversion“,
     und der Demomodus ist fest aus. Neue Versionen laden ohne Rückfrage (Abschnitt 9).</li>
-  <li><b>Internetzugang:</b> Die Server-Funktionen laden beim ersten Aufruf Bibliotheken aus dem Internet (npm). Ohne ausgehenden Zugang scheitern der erste Admin aus den Variablen
-    und die Benutzerverwaltung.</li>
   <li><b>Postgres-Hauptversion:</b> Wechselt ein künftiges Image die Hauptversion der Datenbank (z. B. 15 auf 17), startet der Container mit alten Daten nicht
     (<code>ERROR: The data was created by Postgres …</code>). Für diesen Fall folgt eine eigene Anleitung, die Daten bleiben unverändert.</li>
 </ul>
@@ -496,7 +494,8 @@ docker compose logs -f</code></pre>
     Die nächste Stunde holt das nach. Fehler beim Versand selbst zeigt die App unter <span class="pfad">Einstellungen → Mail</span>.</td></tr>
   <tr><td><code>Backup failed – start aborted.</code></td><td>Meist zu wenig Speicherplatz. Platz schaffen und erneut starten.</td></tr>
   <tr><td><code>ERROR in migration … – data unchanged, backup in /data/backups.</code></td><td>Aktualisierung der Datenbank gescheitert, der vorherige Stand bleibt. Protokoll an den Support geben.</td></tr>
-  <tr><td><code>ERROR creating the admin: …</code></td><td>Meist ein zu kurzes Passwort (unter 10 Zeichen) oder fehlender Internetzugang. Variable korrigieren und neu starten.</td></tr>
+  <tr><td><code>ERROR creating the admin: …</code></td><td>Meist ein zu kurzes Passwort (unter 10 Zeichen), vor App 2.102.1 auch fehlender Internetzugang. Variable korrigieren und neu starten.</td></tr>
+  <tr><td>Mailserver nicht gefunden, <code>Could not resolve host</code></td><td>Der Container kann keine Namen auflösen. In der Compose-Datei beim Dienst <code>dulyinspect</code> unter <code>dns:</code> die Adresse des Routers eintragen (Liste, z. B. <code>- 192.168.1.1</code>) und das Projekt neu erstellen.</td></tr>
   <tr><td><code>Initial setup in the browser at …, setup key: XXXX-XXXX-… (also in data/SETUP_KEY.txt)</code></td><td>Kein Fehler: Den ersten Admin im Browser mit diesem Einrichtungsschlüssel anlegen (Abschnitt 7.7).</td></tr>
   <tr><td><code>First admin … created.</code></td><td>Kein Fehler: Der erste Admin wurde aus <code>ADMIN_PASSWORD</code> angelegt. Die Variable jetzt aus der Konfiguration entfernen.</td></tr>
 </table>

@@ -34,6 +34,9 @@ jobs:
           echo "version=$(sed -n 's/^version=//p' app/SOURCE)" >> "$GITHUB_OUTPUT"
           echo "commit=$(sed -n 's/^commit=//p' app/SOURCE)" >> "$GITHUB_OUTPUT"
 
+      - name: Check the packages of the Edge Functions for known vulnerabilities
+        run: ./edge/audit.sh
+
       # The runner has only about 14 GB free; the build needs room for the stages, the image and the .tar
       - name: Free disk space
         run: |

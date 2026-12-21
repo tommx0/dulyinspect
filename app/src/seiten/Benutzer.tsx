@@ -9,6 +9,7 @@ import { useAnlagenarten } from '../lib/begriffe'
 import { nachweisArt, nachweisHochladen, nachweisLinks, nachweisLoeschen } from '../lib/nachweis'
 import { sachkundeStatus } from '../lib/sachkunde'
 import { SUPPORT_BENUTZERNAME, SUPPORT_MINUTEN, supportBis, uhrzeit } from '../lib/support'
+import { funktionsfehler } from '../lib/funktionsfehler'
 import { fehlertext, supabase, type Zeile } from '../lib/supabase'
 import { demoSperreAktiv } from '../lib/demo'
 import { entschluesselt } from '../lib/entschluesselt'
@@ -24,15 +25,7 @@ const ROLLEN = [{ wert: 'pruefer', text: t('Prüfer') }, { wert: 'planer', text:
 
 async function adminFunktion(body: Record<string, unknown>, ergebnis?: (data: Record<string, unknown>) => void): Promise<string | void> {
   const { data, error } = await supabase.functions.invoke('admin-benutzer', { body })
-  if (error) {
-    // Fehlertext aus der Antwort der Funktion lesen, falls vorhanden
-    const ctx = (error as { context?: Response }).context
-    try {
-      const j = await ctx?.json()
-      if (j?.fehler) return j.fehler
-    } catch { /* ignorieren */ }
-    return error.message
-  }
+  if (error) return funktionsfehler(error, 'admin-benutzer')
   if (data?.fehler) return data.fehler
   ergebnis?.(data)
 }
