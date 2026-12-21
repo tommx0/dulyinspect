@@ -102,7 +102,6 @@ export const KOMPONENTENB: Record<string, string> = {
   'Entwickelt von': 'Developed by',
 
   // Ersteinrichtung
-  'Die Funktion „ersteinrichtung“ ist auf diesem Server noch nicht eingerichtet.': 'The function “ersteinrichtung” has not been set up on this server yet.',
   'Die Passwörter stimmen nicht überein.': 'The passwords do not match.',
   'Zugang angelegt, Anmeldung fehlgeschlagen: {fehler}': 'Account created, login failed: {fehler}',
   'Ersteinrichtung': 'Initial setup',
@@ -250,8 +249,6 @@ export const KOMPONENTENB: Record<string, string> = {
   'Die App wird gerade aktualisiert. Bitte versuchen Sie es in Kürze erneut.': 'The app is being updated. Please try again shortly.',
   'Noch nicht übertragene Prüfdaten auf diesem Gerät bleiben erhalten.': 'Inspection data on this device that has not been synced yet is kept.',
   'Erneut prüfen': 'Check again',
-  'Die Funktion „datenbank-aktualisieren“ ist auf diesem Server noch nicht eingerichtet. Bitte einmal per Ausroll-Skript aktualisieren.':
-    'The function “datenbank-aktualisieren” has not been set up on this server yet. Please update once using the deployment script.',
   'Migrationen nicht abrufbar (HTTP {status}).': 'Migrations could not be retrieved (HTTP {status}).',
   'Sicherung nicht möglich: {fehler}. Bitte eine aktuelle Sicherung auf anderem Weg sicherstellen (z. B. Backup des Servers).':
     'Backup not possible: {fehler}. Please ensure a current backup by other means (e.g. a server backup).',

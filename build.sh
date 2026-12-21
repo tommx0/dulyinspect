@@ -11,6 +11,7 @@ cd "$(dirname "$0")"
 PLATFORM=${1:-linux/amd64}
 ARCH=${PLATFORM#linux/}
 V=$(sed -n 's/^version=//p' app/SOURCE); C=$(sed -n 's/^commit=//p' app/SOURCE)
+./edge/audit.sh
 echo "Building app $V ($C) for $PLATFORM …"
 docker build --platform "$PLATFORM" \
   --label org.opencontainers.image.version="$V" --label org.opencontainers.image.revision="$C" \

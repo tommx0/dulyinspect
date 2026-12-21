@@ -240,8 +240,8 @@ the CSP, service worker, offline start).
 
 ## Known limitations
 
-- **Edge Functions load npm packages at runtime** (`npm:@supabase/supabase-js@2`, `npm:postgres`), so the container needs
-  internet access, at least once after it is recreated: the cache is in `/var/cache/edge`, not in the volume.
+- **Edge Functions** contain their npm packages (`edge/`, bundled at build time with checksums), so they start without internet
+  access. Security fixes in these packages therefore need a new image. Sending mail still needs DNS and access to the mail server.
 - **HTTPS** is not built in; a reverse proxy is needed.
 - **Realtime** connects to the database as `supabase_admin` (as in Supabase self-hosting); a dedicated role would be better.
 - **s6-overlay** is downloaded without a checksum.

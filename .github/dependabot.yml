@@ -1,4 +1,4 @@
-# Version updates for the GitHub Actions of the workflow (pinned to commit hashes).
+# Version updates for the GitHub Actions of the workflow (pinned to commit hashes) and the packages in edge/.
 # The app dependencies in app/ are updated in the app repository and come in with sync-app.sh;
 # Dependabot still reports known vulnerabilities in them as security alerts.
 version: 2
@@ -9,4 +9,13 @@ updates:
       interval: weekly
     groups:
       actions:
+        patterns: ["*"]
+  # npm packages bundled with the Edge Functions. postgres and nodemailer must match the version in the functions
+  # (app repository), otherwise the build fails.
+  - package-ecosystem: npm
+    directory: /edge
+    schedule:
+      interval: weekly
+    groups:
+      edge:
         patterns: ["*"]

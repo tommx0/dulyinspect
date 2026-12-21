@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Dialog, Fehler, Laden } from '../components/ui'
 import { useAuth } from '../auth'
+import { funktionsfehler } from '../lib/funktionsfehler'
 import { supabase } from '../lib/supabase'
 import { useAbfrage } from '../lib/useAbfrage'
 import { gebietsschema, t, tMeldung } from '../lib/sprache'
@@ -49,14 +50,7 @@ const STANDARD_PORT: Record<Sicherheit, number> = { tls: 465, starttls: 587, kei
 
 async function mailFunktion<T = Record<string, unknown>>(body: Record<string, unknown>): Promise<{ daten?: T; fehler?: string }> {
   const { data, error } = await supabase.functions.invoke('mail', { body })
-  if (error) {
-    const ctx = (error as { context?: Response }).context
-    try {
-      const j = await ctx?.json()
-      if (j?.fehler) return { fehler: tMeldung(j.fehler) }
-    } catch { /* keine JSON-Antwort */ }
-    return { fehler: tMeldung(error.message) }
-  }
+  if (error) return { fehler: await funktionsfehler(error, 'mail') }
   if (data?.fehler) return { fehler: tMeldung(data.fehler) }
   return { daten: data as T }
 }

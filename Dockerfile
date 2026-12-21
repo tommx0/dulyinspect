@@ -50,6 +50,15 @@ RUN VITE_VORSCHAU=nein VITE_DEMO=nein VITE_UPDATE=automatisch VITE_ENTWICKLER=ne
     VITE_LIZENZ_LINK=$REPO/blob/main/LICENSE VITE_LIZENZ_NAME="GNU AGPL-3.0" \
     VITE_SICHERHEIT_KONTAKT=$REPO/security/advisories/new pnpm build
 
+# Edge Functions with their npm packages in one file each: nothing is loaded from the internet at runtime. Versions and checksums
+# come from edge/package-lock.json (npm ci fails on a mismatch), install scripts are off.
+FROM --platform=$BUILDPLATFORM node:24-trixie-slim AS functions
+WORKDIR /edge
+COPY edge/package.json edge/package-lock.json edge/bundle.mjs edge/node-globals.js ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY app/supabase/functions /src
+RUN node bundle.mjs /src /out
+
 # Base stays debian:trixie-slim: postgres:15-trixie as a base would add a VOLUME (/var/lib/postgresql/data) and STOPSIGNAL SIGINT.
 # From the official image we only take the apt.postgresql.org source and key, and its entrypoint script.
 FROM debian:trixie-slim
@@ -93,9 +102,8 @@ COPY --from=caddy /usr/bin/caddy /usr/local/bin/caddy
 
 COPY --from=frontend /app/dist /opt/www
 COPY --from=frontend /app/supabase/migrations /opt/migrations
-COPY --from=frontend /app/supabase/functions /opt/functions
-# .env is only used by "supabase functions serve" during development
-RUN rm -f /opt/functions/.env
+# Owned by root: the Edge Runtime (user edge) can read but not change them
+COPY --from=functions --chown=root:root /out /opt/functions
 COPY --from=frontend /app-version.json /opt/app-package.json
 COPY rootfs/ /
 
