@@ -1,6 +1,6 @@
 // Baumdiagramm der Elemente einer Anlage: Anlage → Gruppen (Meldergruppen / Linien, Stromkreise …) → Elemente (Melder …).
 // Schnell erfassen: Art wählen, bei einer Gruppe auf „+“ tippen (oder Taste N) – die Nummern zählen von selbst hoch.
-// Elemente lassen sich per Ziehen in eine andere Gruppe verschieben und mit Entf entfernen; jede Änderung lässt sich
+// Elemente lassen sich per Ziehen innerhalb ihrer Gruppe umsortieren (die Nummern rücken mit), in eine andere Gruppe verschieben und mit Entf entfernen; jede Änderung lässt sich
 // rückgängig machen. Logik: src/lib/elementBaum.ts.
 import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { letzteUebernahme } from '../lib/standUebernahme'
@@ -10,8 +10,8 @@ import {
 } from '@dnd-kit/core'
 import { ArrowLeftRight, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Pencil, Plus, Trash2, Undo2, X, type LucideIcon } from 'lucide-react'
 import type { ElementDefinition } from '../lib/anlagenarten'
-import { baumAeste, naechsterGruppenName, nummerBeimVerschieben, nummernZumAnhaengen, type Ast } from '../lib/elementBaum'
-import { nummernText, schreibweiseAngleichen, type AktivFilter } from '../lib/elemente'
+import { baumAeste, naechsterGruppenName, nummerBeimVerschieben, nummernZumAnhaengen, umsortieren, type Ast } from '../lib/elementBaum'
+import { elementVergleich, nummernText, schreibweiseAngleichen, type AktivFilter } from '../lib/elemente'
 import { nachfolgerJe } from '../lib/elementTausch'
 import { demoKnopf } from '../lib/demo'
 import { t } from '../lib/sprache'
@@ -30,8 +30,20 @@ const ANZAHLEN = [1, 2, 5, 10]
 const OHNE = '\u0000ohne'
 const astSchluessel = (name: string | null) => name ?? OHNE
 
-/** Ablage unter dem Zeiger; mit der Tastatur (ohne Zeiger) die überlappende Zeile. */
-const zeigerOderFlaeche: CollisionDetection = (a) => (a.pointerCoordinates ? pointerWithin(a) : rectIntersection(a))
+/** Ablageort: eine ganze Zeile (Gruppe) oder ein Platz darin; `platz.id` = Element an diesem Platz, null = hinter dem letzten */
+type Ablage = { name: string | null; platz?: { id: string | null } }
+
+/**
+ * Ablage unter dem Zeiger; mit der Tastatur (ohne Zeiger) die überlappende. In der eigenen Gruppe zählt der Platz (umsortieren),
+ * sonst die Zeile (in die Gruppe verschieben).
+ */
+const zeigerOderFlaeche: CollisionDetection = (a) => {
+  const treffer = a.pointerCoordinates ? pointerWithin(a) : rectIntersection(a)
+  const daten = (c: (typeof treffer)[number]) => c.data?.droppableContainer.data.current as Ablage | undefined
+  const eigene = (a.active.data.current as Ablage | undefined)?.name
+  const platz = treffer.filter((c) => daten(c)?.platz && daten(c)!.name === eigene)
+  return platz.length ? platz : treffer.filter((c) => !daten(c)?.platz)
+}
 
 const hinweise: Announcements = {
   onDragStart: () => t('Aufgenommen.'),
@@ -186,6 +198,24 @@ export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppe
     }
   })
 
+  /** Innerhalb der Gruppe an die Stelle eines anderen; die Elemente dazwischen reichen ihre Nummern weiter (in einem Schritt in der Datenbank) */
+  const anStelleVon = (e: Element, zielId: string) => {
+    const nummern = umsortieren(elemente, e.id, zielId)
+    if (!nummern.length) return
+    void ausfuehren(async () => {
+      const speichern = (n: typeof nummern) => supabase.rpc('elemente_umnummerieren', { p_anlage_id: anlageId, p_nummern: n.map((x) => ({ ...x })) })
+      const { error } = await speichern(nummern)
+      if (error) return fehlertext(error)
+      const weitere = nummern.length - 1
+      return {
+        text: weitere === 1
+          ? t('{element} ist jetzt Nummer {nummer}, eine weitere Nummer angepasst.', { element: elementText(e), nummer: nummern[0].neu })
+          : t('{element} ist jetzt Nummer {nummer}, {n} weitere Nummern angepasst.', { element: elementText(e), nummer: nummern[0].neu, n: weitere }),
+        rueckgaengig: async () => { const r = await speichern(nummern.map((x) => ({ id: x.id, alt: x.neu, neu: x.alt }))); if (r.error) throw r.error },
+      }
+    })
+  }
+
   const aendern = (e: Element, feld: 'nummer' | 'ort' | 'elementart', wert: string) => {
     const neu = wert.trim() || null
     if (feld === 'nummer' && !neu) return
@@ -251,7 +281,7 @@ export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppe
   })
 
   // ---------------------------------------------------------------------------------------------------------------
-  // Tastatur: Pfeile wandern, N fügt hinzu, Entf entfernt, F2 benennt um, Ziffern wählen die Art
+  // Tastatur: Pfeile wandern, mit Umschalt verschieben sie den Melder um einen Platz, N fügt hinzu, Entf entfernt, F2 benennt um, Ziffern wählen die Art
   // ---------------------------------------------------------------------------------------------------------------
   const tasten = (ev: ReactKeyboardEvent) => {
     const ziel = ev.target as HTMLElement
@@ -274,6 +304,12 @@ export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppe
       const liste = ast.elemente
       if (auswahl?.art === 'gruppe') {
         if (k === 'ArrowRight' && liste.length) { setEingeklappt((s) => { const n = new Set(s); n.delete(astSchluessel(ast.name)); return n }); setAuswahl({ art: 'element', id: liste[0].id }) }
+        return
+      }
+      if (ev.shiftKey && gewaehlt) {
+        const plaetze = liste.filter((e) => e.aktiv)
+        const nachbar = plaetze[plaetze.findIndex((e) => e.id === gewaehlt.id) + (k === 'ArrowRight' ? 1 : -1)]
+        if (gewaehlt.aktiv && nachbar) anStelleVon(gewaehlt, nachbar.id)
         return
       }
       const i = liste.findIndex((e) => e.id === gewaehlt?.id)
@@ -312,8 +348,14 @@ export function ElementBaum({ def, anlageId, anlagenart, titel, elemente, gruppe
   const ziehenEnde = (ev: DragEndEvent) => {
     setZieht(null)
     const e = elemente.find((x) => x.id === ev.active.id)
-    const ziel = ev.over?.data.current as { name: string | null } | undefined
-    if (e && ziel && darfAnhaengen(ziel.name)) void verschieben(e, ziel.name)
+    const ziel = ev.over?.data.current as Ablage | undefined
+    if (!e || !ziel) return
+    if (ziel.platz) {
+      const id = ziel.platz.id ?? aeste.find((a) => a.name === ziel.name)?.elemente.filter((x) => x.aktiv).at(-1)?.id
+      if (id) anStelleVon(e, id)
+      return
+    }
+    if ( darfAnhaengen(ziel.name)) void verschieben(e, ziel.name)
   }
 
   const umschalten = (name: string | null) => setEingeklappt((s) => {
@@ -476,8 +518,10 @@ function AstZeile({ ast, k }: { ast: Ast<Element>; k: BaumKontext }) {
   const imAst = k.auswahl?.art === 'element' && ast.elemente.some((e) => e.id === (k.auswahl as { id: string }).id)
   const ablage = k.zieht !== null && (k.zieht.gruppe ?? null) !== ast.name && k.darfAnhaengen(ast.name)
   // Immer als Ablage angemeldet (sonst misst dnd-kit sie beim Start des Ziehens nicht mit); ungültige Ziele prüft ziehenEnde
-  const { setNodeRef, isOver: ueber } = useDroppable({ id: `ast:${schluessel}`, data: { name: ast.name } })
+  const { setNodeRef, isOver: ueber } = useDroppable({ id: `ast:${schluessel}`, data: { name: ast.name } satisfies Ablage })
   const isOver = ueber && ablage
+  // Auf „+“ abgelegt: ans Ende der eigenen Gruppe
+  const ende = useDroppable({ id: `ende:${schluessel}`, data: { name: ast.name, platz: { id: null } } satisfies Ablage })
   const Pfeil = zu ? ChevronRight : ChevronDown
   const bennenen = k.umbenennen !== null && k.umbenennen === ast.name
 
@@ -515,7 +559,7 @@ function AstZeile({ ast, k }: { ast: Ast<Element>; k: BaumKontext }) {
           <MelderZeilen label={t('{elemente} in {gruppe}', { elemente: k.mehrzahl, gruppe: k.astText(ast.name) })}>
             {ast.elemente.map((e) => <MelderKnoten key={e.id} e={e} k={k} />)}
             {k.darfAnhaengen(ast.name) && (
-              <li>
+              <li ref={ende.setNodeRef} data-einfuegen={ende.isOver ? 'davor' : undefined}>
                 <button type="button" disabled={k.gesperrt || k.beschaeftigt} onClick={() => void k.hinzufuegen(ast.name)}
                   aria-label={t('{n} × {art} zu {gruppe} hinzufügen', { n: k.anzahl, art: k.artName(k.art), gruppe: k.astText(ast.name) })}
                   title={t('{n} × {art} hinzufügen (Taste N)', { n: k.anzahl, art: k.artName(k.art) })}
@@ -600,15 +644,18 @@ function KnotenInhalt({ symbol: Bild, nummer }: { symbol: LucideIcon | null; num
   )
 }
 
-/** Ein Element als runder Knoten: Nummer, Farbe der Art, Punkt bei offenem Mangel. Ziehen verschiebt es. */
+/** Ein Element als runder Knoten: Nummer, Farbe der Art, Punkt bei offenem Mangel. Ziehen verschiebt es, zugleich ist es Ablageplatz beim Umsortieren. */
 function MelderKnoten({ e, k }: { e: Element; k: BaumKontext }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: e.id, disabled: k.gesperrt || !e.aktiv })
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: e.id, disabled: k.gesperrt || !e.aktiv, data: { name: e.gruppe ?? null } satisfies Ablage })
+  const platz = useDroppable({ id: `platz:${e.id}`, disabled: !e.aktiv, data: { name: e.gruppe ?? null, platz: { id: e.id } } satisfies Ablage })
+  // Strich an der Seite, an der das gezogene Element landet: nach hinten gezogen hinter diesem, nach vorn davor
+  const einfuegen = platz.isOver && k.zieht && k.zieht.id !== e.id ? (elementVergleich(k.zieht, e) < 0 ? 'danach' : 'davor') : undefined
   const gewaehlt = k.auswahl?.art === 'element' && k.auswahl.id === e.id
   const f = k.farbe(e.elementart)
   const mangel = k.mangelJe.get(e.id)
   const titel = [`${k.einzahl} ${e.nummer}`, k.artName(e.elementart), e.ort, !e.aktiv ? t('stillgelegt') : null, mangel ? mangel.beschreibung : null].filter(Boolean).join(' · ')
   return (
-    <li>
+    <li ref={platz.setNodeRef} data-einfuegen={einfuegen}>
       <button ref={setNodeRef} type="button" {...attributes} {...listeners} role="button" title={titel} aria-label={titel} aria-pressed={gewaehlt}
         data-gewaehlt={gewaehlt ? 'ja' : undefined} data-element={e.nummer}
         onClick={() => k.setAuswahl({ art: 'element', id: e.id })}
@@ -779,9 +826,11 @@ function Hilfe({ gruppenMehrzahl }: { gruppenMehrzahl: string }) {
         <li>{t('Unten im Baum {gruppen} anlegen – der Name zählt von selbst hoch, Enter legt die nächste an.', { gruppen: gruppenMehrzahl })}</li>
         <li>{t('Oben die Art wählen, dann in der Zeile auf + tippen. Die Nummern zählen hoch.')}</li>
         <li>{t('Antippen: Art und Ort eintragen. In eine andere Zeile ziehen: verschieben.')}</li>
+        <li>{t('In derselben Zeile ziehen: umsortieren. Die Nummern passen sich an.')}</li>
       </ol>
       <ul className="space-y-1 text-xs">
         <li>{taste('← → ↑ ↓')} {t('wandern')}</li>
+        <li>{taste(t('Umschalt'))} + {taste('← →')} {t('umsortieren')}</li>
         <li>{taste('N')} {t('hinzufügen')} · {taste('Entf')} {t('entfernen')} · {taste('F2')} {t('umbenennen')}</li>
         <li>{taste('1')}–{taste('9')} {t('Art wählen')} · {taste('Enter')} {t('alle Felder')}</li>
       </ul>

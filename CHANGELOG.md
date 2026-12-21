@@ -7,6 +7,24 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.103.0 – 2026-12-21
+
+One database migration, applied automatically on the first start.
+
+**Detector tree**
+
+- **Reorder detectors within their group** by drag and drop, or with Shift + ← / →. The order follows
+  the number, so the detectors in between pass their numbers on (5 moved to the place of 2: 2, 3, 4
+  become 3, 4, 5). Every move can be undone. Labels already printed keep the old number.
+
+**Backup in the app**
+
+- Backups larger than about 500 MB are split into **several ZIP files**. Select all of them together
+  to restore; missing parts are named and can be added later. Older backups still work.
+- Files that fail to load are retried. If any are still missing, the app says **"Backup incomplete"**
+  and lists them.
+- The backup offered before a database update no longer fails when the update adds new tables.
+
 ## 2.102.1 – 2026-12-21
 
 No database migration.

@@ -80,6 +80,10 @@
 }
 .baum-linie > li::before { content: ""; @apply absolute top-1/2 left-0 w-3 border-t-2 border-slate-300; }
 .baum-linie > li[data-umbruch]::before { content: none; }
+/* Umsortieren: Strich an der Stelle, an der das gezogene Element landet */
+.baum-linie > li[data-einfuegen]::after { content: ""; @apply absolute inset-y-0 z-10 w-1 rounded-full bg-akzent ring-1 ring-marke; }
+.baum-linie > li[data-einfuegen="davor"]::after { @apply left-1; }
+.baum-linie > li[data-einfuegen="danach"]::after { @apply -right-2; }
 .baum-melder {
   @apply relative inline-flex size-11 cursor-grab flex-col items-center justify-center gap-0.5 rounded-full border-[2.5px] text-xs font-bold tabular-nums
     transition hover:-translate-y-0.5 hover:shadow-md active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40

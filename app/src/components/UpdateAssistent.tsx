@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { backupDateiname, backupErstellen } from '../datensicherung/sicherung'
+import { backupErstellen, type BackupErgebnis } from '../datensicherung/sicherung'
 import { herunterladen } from '../lib/csv'
 import { t, tMeldung } from '../lib/sprache'
 import { funktionsfehler } from '../lib/funktionsfehler'
 import { fehlertext, supabase } from '../lib/supabase'
+import { BackupMeldung } from './BackupMeldung'
 import { bestaetigen } from './Bestaetigung'
 
 type Migration = { version: string; name: string; sql: string; signatur: string }
@@ -16,6 +17,7 @@ type Migration = { version: string; name: string; sql: string; signatur: string 
  */
 export function UpdateAssistent({ stand }: { stand: string }) {
   const [ausstehend, setAusstehend] = useState<Migration[] | null>(null)
+  const [backup, setBackup] = useState<BackupErgebnis | null>(null)
   const [gesichert, setGesichert] = useState(false)
   const [fortschritt, setFortschritt] = useState('')
   const [laeuft, setLaeuft] = useState(false)
@@ -30,11 +32,11 @@ export function UpdateAssistent({ stand }: { stand: string }) {
   }, [stand])
 
   const sichern = async () => {
-    setFehler('')
+    setFehler(''); setBackup(null)
     try {
-      const { zip, backup } = await backupErstellen(true, setFortschritt)
-      herunterladen(zip as BlobPart, backupDateiname('Backup_vor_Update', backup), 'application/zip')
-      setGesichert(true)
+      const e = await backupErstellen({ praefix: 'Backup_vor_Update', mitDateien: true, speichern: (zip, n) => herunterladen(zip as BlobPart, n, 'application/zip', 600_000) }, setFortschritt)
+      setBackup(e)
+      setGesichert(!e.fehlend.length)
     } catch (e) {
       setFehler(t('Sicherung nicht möglich: {fehler}. Bitte eine aktuelle Sicherung auf anderem Weg sicherstellen (z. B. Backup des Servers).', { fehler: fehlertext(e) }))
     } finally {
@@ -85,6 +87,7 @@ export function UpdateAssistent({ stand }: { stand: string }) {
               {t('Es gibt eine aktuelle Sicherung der Daten.')}
             </label>
           </div>
+          {backup && <BackupMeldung ergebnis={backup} />}
           <button className="btn-primaer w-full" disabled={!gesichert || laeuft || !!fortschritt} onClick={() => void aktualisieren()}>
             {laeuft ? t('Datenbank wird aktualisiert …') : t('Datenbank jetzt aktualisieren')}
           </button>

@@ -66,3 +66,24 @@ export function nummerBeimVerschieben(elemente: Kurz[], element: Kurz, ziel: str
   const belegt = andere.some((e) => e.aktiv && (e.gruppe ?? null) === ziel && e.nummer.trim().toLowerCase() === element.nummer.trim().toLowerCase())
   return belegt ? naechsteNummer(andere, ziel) : element.nummer
 }
+
+export interface Umnummerierung { id: string; alt: string; neu: string }
+
+/**
+ * Element innerhalb seiner Gruppe an die Stelle eines anderen setzen. Die Reihenfolge ergibt sich aus der Nummer, darum reichen
+ * die Elemente dazwischen ihre Nummern weiter: 5 an die Stelle von 2 → 5 wird 2, 2 wird 3, 3 wird 4, 4 wird 5. Es bleiben
+ * dieselben Nummern (auch Lücken, Präfixe und führende Nullen), alle anderen Elemente behalten ihre. Das gezogene Element steht
+ * zuerst. Leer, wenn sich nichts ändert oder die beiden nicht aktiv in derselben Gruppe sind.
+ */
+export function umsortieren(elemente: Kurz[], id: string, zielId: string): Umnummerierung[] {
+  const element = elemente.find((e) => e.id === id)
+  if (!element) return []
+  const reihe = elemente.filter((e) => e.aktiv && (e.gruppe ?? null) === (element.gruppe ?? null)).sort(elementVergleich)
+  const von = reihe.findIndex((e) => e.id === id)
+  const nach = reihe.findIndex((e) => e.id === zielId)
+  if (von < 0 || nach < 0 || von === nach) return []
+  const neu = reihe.filter((e) => e.id !== id)
+  neu.splice(nach, 0, element)
+  const geaendert = neu.map((e, i) => ({ id: e.id, alt: e.nummer, neu: reihe[i].nummer })).filter((x) => x.alt !== x.neu)
+  return geaendert.sort((a, b) => Number(b.id === id) - Number(a.id === id))
+}

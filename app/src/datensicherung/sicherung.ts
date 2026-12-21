@@ -8,6 +8,7 @@ import { pruefen, schluesselEntfernen, type ServerKennung } from '../lib/verschl
 import { felderUmbenennen, nameUmbenennen } from '../lib/umbenennung'
 import { eigenerMandantencode, mandantencodeSetzen } from '../lib/mandantencode'
 import { t } from '../lib/sprache'
+import { entschluesseln } from '../lib/verschluesselung/werte'
 import { schemaStandLaden } from '../lib/schemaStand'
 
 /** Stand des Datenbankschemas, zu dem dieses Backup-Format passt (letzte Migration). */
@@ -50,6 +51,11 @@ export interface Backup {
   erstellt_von: string
   anzahl: Record<string, number>
   dateien: number
+  /** Geteiltes Backup: gemeinsame Kennung und Anzahl der Teile (fehlen in älteren Backups) */
+  kennung?: string
+  teile?: number
+  /** Speicherorte der Dateien, die sich beim Erstellen nicht laden ließen */
+  fehlend?: string[]
   tabellen: Record<string, Zeile[]>
 }
 
@@ -63,13 +69,15 @@ export function elternZuerst(ordner: Zeile[]): Zeile[] {
   return reihe
 }
 
-async function alleZeilen(t: Tabelle): Promise<Zeile[]> {
+/** `aeltereDatenbank`: Backup vor dem Update der Datenbank – Tabellen, die erst das Update anlegt, gibt es noch nicht. */
+async function alleZeilen(t: Tabelle, aeltereDatenbank: boolean): Promise<Zeile[]> {
   const ergebnis: Zeile[] = []
   const seite = 1000
   for (let von = 0; ; von += seite) {
     let q = supabase.from(t as 'anlage').select('*')
     for (const s of SORTIERUNG[t] ?? ['id']) q = q.order(s as 'id')
     const { data, error } = await q.range(von, von + seite - 1)
+    if (error && aeltereDatenbank && ['PGRST205', '42P01'].includes(error.code)) return []
     if (error) throw new Error(`${t}: ${error.message}`)
     ergebnis.push(...((data ?? []) as Zeile[]))
     if (!data || data.length < seite) return t === 'anlage_ordner' ? elternZuerst(ergebnis) : ergebnis
@@ -95,56 +103,189 @@ function dateipfade(t: Record<string, Zeile[]>): { bucket: Bucket; pfad: string 
   return liste.filter((d) => d.pfad && !gesehen.has(`${d.bucket}/${d.pfad}`) && gesehen.add(`${d.bucket}/${d.pfad}`))
 }
 
-/** Erstellt das Backup als ZIP (daten.json + dateien/<bucket>/<pfad>). */
-export async function backupErstellen(mitDateien: boolean, fortschritt: (t: string) => void): Promise<{ zip: Uint8Array; backup: Backup; fehlendeDateien: string[] }> {
+/** Ab dieser Größe beginnt ein neues ZIP: Es entsteht im Arbeitsspeicher, und das Format endet bei 4 GB (Einlesen im Browser bei etwa 2 GB). */
+export const TEIL_BYTES = 500 * 1024 * 1024
+/** Nach so vielen nicht ladbaren Dateien hintereinander (Netz, Server) abbrechen, statt für jede weitere zu warten */
+const ABBRUCH_NACH = 5
+
+/** Inhalt von teil.json in jedem Teil außer dem letzten; der letzte trägt daten.json und damit alle Daten */
+interface TeilKopf { format: typeof FORMAT; kennung: string; teil: number }
+
+type SpeicherFehler = { message: string; status?: number; statusCode?: string | number }
+const status = (e: SpeicherFehler) => Number(e.statusCode ?? e.status) || Number(e.status) || 0
+/** Netz- und Serverfehler vergehen oft; „nicht vorhanden“ oder „keine Berechtigung“ nicht. */
+export const vorruebergehend = (e: SpeicherFehler) => !/not.?(found|exist)|exists|duplicate/i.test(e.message) && (status(e) === 0 || status(e) === 429 || status(e) >= 500)
+
+/** Bis zu drei Versuche bei vorübergehenden Fehlern. */
+async function mitWiederholung<R extends { error: SpeicherFehler | null }>(f: () => Promise<R>, pause: number): Promise<R> {
+  for (let versuch = 1; ; versuch++) {
+    const r = await f()
+    if (!r.error || versuch === 3 || !vorruebergehend(r.error)) return r
+    await new Promise((weiter) => setTimeout(weiter, pause * versuch))
+  }
+}
+
+const DATEIART: Record<Bucket, string> = {
+  fotos: t('Foto'), unterschriften: t('Unterschrift'), protokolle: t('Prüfbericht'), branding: t('Logo'), nachweise: t('Sachkundenachweis'), anlagendateien: t('Datei'),
+}
+
+/** Fehlende Dateien so nennen, dass man sie wiederfindet: bei der Dateiablage Anlage und Dateiname, sonst Art und Speicherort. */
+async function dateienBenennen(fehlend: { bucket: Bucket; pfad: string }[], tabellen: Record<string, Zeile[]>): Promise<string[]> {
+  const liste: string[] = []
+  for (const f of fehlend) {
+    const fassung = f.bucket === 'anlagendateien' ? tabellen.anlage_datei_version.find((v) => v.pfad === f.pfad) : undefined
+    const datei = fassung && tabellen.anlage_datei.find((d) => d.id === fassung.datei_id)
+    if (!datei) { liste.push(`${DATEIART[f.bucket]}: ${f.pfad}`); continue }
+    const anlage = tabellen.anlage.find((x) => x.id === datei.anlage_id)
+    const name = await entschluesseln('anlage_datei', { id: datei.id, name: datei.name }).then((d) => String(d.name), () => f.pfad)
+    liste.push(`${anlage?.kunden_bezeichnung || anlage?.etikett_id || t('Anlage')}: ${name} (${t('Fassung {n}', { n: String(fassung.nummer) })})`)
+  }
+  return liste
+}
+
+export interface BackupErgebnis {
+  backup: Backup
+  /** Dateinamen der gespeicherten ZIPs */
+  namen: string[]
+  /** Dateien, die sich nicht laden ließen, lesbar benannt (nur für die Anzeige: im ZIP stehen die Speicherorte) */
+  fehlend: string[]
+}
+
+/**
+ * Erstellt das Backup als ZIP (daten.json + dateien/<bucket>/<pfad>) und gibt es über `speichern` aus. Große Backups werden in
+ * mehrere ZIPs geteilt; jedes wird ausgegeben, sobald es voll ist, damit nie mehr als eines im Arbeitsspeicher liegt. Die Daten
+ * stehen im letzten: Erst dann steht fest, wie viele Teile es sind und was fehlt – und ein abgebrochenes Backup ist als solches zu erkennen.
+ */
+export async function backupErstellen({ praefix, mitDateien, speichern, teilBytes = TEIL_BYTES, pause = 1000 }: {
+  praefix: string
+  mitDateien: boolean
+  speichern: (zip: Uint8Array, name: string) => void
+  teilBytes?: number
+  /** Wartezeit in ms vor dem zweiten Versuch einer Datei */
+  pause?: number
+}, fortschritt: (t: string) => void): Promise<BackupErgebnis> {
+  const datenbank = (await schemaStandLaden()) ?? undefined
   const tabellen: Record<string, Zeile[]> = {}
   for (const tabelle of TABELLEN) {
     fortschritt(t('Tabelle {tabelle} …', { tabelle }))
-    tabellen[tabelle] = await alleZeilen(tabelle)
+    tabellen[tabelle] = await alleZeilen(tabelle, !!datenbank && datenbank < SCHEMA_STAND)
   }
   const { data: sitzung } = await supabase.auth.getSession()
-  const dateien: Zippable = {}
-  const fehlendeDateien: string[] = []
-  if (mitDateien) {
-    const pfade = dateipfade(tabellen)
-    let i = 0
-    for (const d of pfade) {
-      fortschritt(t('Dateien {n}/{gesamt} …', { n: ++i, gesamt: pfade.length }))
-      const { data, error } = await supabase.storage.from(d.bucket).download(d.pfad)
-      if (error || !data) { fehlendeDateien.push(`${d.bucket}/${d.pfad}`); continue }
-      // Bilder/PDFs sind schon komprimiert → nur speichern
-      dateien[`dateien/${d.bucket}/${d.pfad}`] = [new Uint8Array(await data.arrayBuffer()), { level: 0 }]
+  const kopf = { schema: SCHEMA_STAND, datenbank, erstellt_am: new Date().toISOString() }
+  const kennung = crypto.randomUUID()
+  const namen: string[] = []
+  const ausgeben = (inhalt: Zippable, teil: number, von?: number) => {
+    fortschritt(t('ZIP erstellen …'))
+    const name = backupDateiname(praefix, kopf, teil === 1 && von === 1 ? undefined : { teil, von })
+    speichern(zipSync(inhalt), name)
+    namen.push(name)
+  }
+  let dateien: Zippable = {}
+  let bytes = 0
+  let teil = 1
+  let anzahl = 0
+  let inFolge = 0
+  const fehlend: { bucket: Bucket; pfad: string }[] = []
+  const pfade = mitDateien ? dateipfade(tabellen) : []
+  for (const [i, d] of pfade.entries()) {
+    fortschritt(t('Dateien {n}/{gesamt} …', { n: i + 1, gesamt: pfade.length }))
+    const { data, error } = await mitWiederholung(() => supabase.storage.from(d.bucket).download(d.pfad), pause)
+    if (error || !data) {
+      fehlend.push(d)
+      inFolge = error && vorruebergehend(error) ? inFolge + 1 : 0
+      if (inFolge >= ABBRUCH_NACH) {
+        throw new Error(t('Der Dateispeicher ist nicht erreichbar ({fehler}). Das Backup wurde abgebrochen und ist nicht vollständig. Bitte die Verbindung prüfen und erneut versuchen.', { fehler: error!.message }))
+      }
+      continue
     }
+    inFolge = 0
+    if (bytes && bytes + data.size > teilBytes) {
+      ausgeben({ 'teil.json': strToU8(JSON.stringify({ format: FORMAT, kennung, teil } satisfies TeilKopf)), ...dateien }, teil++)
+      dateien = {}
+      bytes = 0
+    }
+    // Bilder/PDFs sind schon komprimiert → nur speichern
+    dateien[`dateien/${d.bucket}/${d.pfad}`] = [new Uint8Array(await data.arrayBuffer()), { level: 0 }]
+    bytes += data.size
+    anzahl++
   }
   const backup: Backup = {
-    format: FORMAT, version: 1, schema: SCHEMA_STAND, datenbank: (await schemaStandLaden()) ?? undefined, erstellt_am: new Date().toISOString(),
-    erstellt_von: sitzung.session?.user.email ?? '', dateien: Object.keys(dateien).length,
+    format: FORMAT, version: 1, ...kopf, kennung, teile: teil,
+    erstellt_von: sitzung.session?.user.email ?? '', dateien: anzahl, fehlend: fehlend.map((f) => `${f.bucket}/${f.pfad}`),
     anzahl: Object.fromEntries(Object.entries(tabellen).map(([k, v]) => [k, v.length])), tabellen,
   }
-  fortschritt(t('ZIP erstellen …'))
-  const zip = zipSync({ 'daten.json': [strToU8(JSON.stringify(backup)), { level: 6 }], ...dateien })
+  ausgeben({
+    'daten.json': [strToU8(JSON.stringify(backup)), { level: 6 }],
+    ...(fehlend.length ? { 'FEHLENDE-DATEIEN.txt': strToU8(backup.fehlend!.join('\r\n')) } : {}),
+    ...dateien,
+  }, teil, teil)
   fortschritt('')
-  return { zip, backup, fehlendeDateien }
+  return { backup, namen, fehlend: await dateienBenennen(fehlend, tabellen) }
 }
 
-/** Dateiname mit Zeitpunkt und Datenbankstand, z. B. Backup_Tuerpruefung_2026-11-03-14-05_DB-20261130090000.zip */
-export function backupDateiname(praefix: string, backup: Pick<Backup, 'erstellt_am' | 'schema' | 'datenbank'>): string {
-  return `${praefix}_${backup.erstellt_am.slice(0, 16).replace(/[:T]/g, '-')}_DB-${backup.datenbank ?? backup.schema}.zip`
+/** Dateiname mit Zeitpunkt und Datenbankstand, z. B. Backup_Tuerpruefung_2026-11-03-14-05_DB-20261130090000.zip; Teile enden auf _Teil-1, der letzte auf _Teil-3-von-3 */
+export function backupDateiname(praefix: string, backup: Pick<Backup, 'erstellt_am' | 'schema' | 'datenbank'>, teil?: { teil: number; von?: number }): string {
+  const zusatz = teil ? `_Teil-${teil.teil}${teil.von ? `-von-${teil.von}` : ''}` : ''
+  return `${praefix}_${backup.erstellt_am.slice(0, 16).replace(/[:T]/g, '-')}_DB-${backup.datenbank ?? backup.schema}${zusatz}.zip`
 }
 
 export interface GeleseneSicherung {
   backup: Backup
   dateien: { bucket: string; pfad: string; inhalt: Uint8Array }[]
+  /** Weitere Teile eines geteilten Backups; gelesen wird jeder erst, wenn er an der Reihe ist */
+  weitere?: Blob[]
+  /** Nummern der Teile, die nicht ausgewählt wurden */
+  fehlendeTeile?: number[]
 }
 
-/** ZIP einlesen und prüfen. */
-export function backupLesen(zip: Uint8Array): GeleseneSicherung {
-  let inhalt: Record<string, Uint8Array>
+const bytesVon = async (b: Blob) => new Uint8Array(await b.arrayBuffer())
+
+function entpacken(zip: Uint8Array, nur?: string[]): Record<string, Uint8Array> {
   try {
-    inhalt = unzipSync(zip)
+    return unzipSync(zip, nur && { filter: (f) => nur.includes(f.name) })
   } catch {
     throw new Error(t('Die Datei ist kein gültiges ZIP-Archiv.'))
   }
+}
+
+/** Ausgewählte Backup-Dateien einlesen: eine einzelne oder alle Teile eines geteilten Backups, Reihenfolge egal. */
+export async function backupEinlesen(auswahl: Blob[]): Promise<GeleseneSicherung> {
+  if (auswahl.length === 1) {
+    const inhalt = await bytesVon(auswahl[0])
+    if (entpacken(inhalt, ['teil.json'])['teil.json']) {
+      throw new Error(t('Das ist nur ein Teil eines Backups. Bitte alle Teile zusammen auswählen; die Daten stehen im letzten („… von …“ im Namen).'))
+    }
+    return mitFehlendenTeilen(backupLesen(inhalt), new Map())
+  }
+  const teile = new Map<number, Blob>()
+  const kennungen = new Set<string | undefined>()
+  let haupt: GeleseneSicherung | null = null
+  for (const datei of auswahl) {
+    const inhalt = await bytesVon(datei)
+    const teil = entpacken(inhalt, ['teil.json'])['teil.json']
+    if (teil) {
+      const kopf = JSON.parse(strFromU8(teil)) as TeilKopf
+      kennungen.add(kopf.kennung)
+      teile.set(kopf.teil, datei)
+    } else {
+      if (haupt) throw new Error(t('Die ausgewählten Dateien gehören zu verschiedenen Backups. Bitte nur die Teile eines Backups auswählen.'))
+      haupt = backupLesen(inhalt)
+      kennungen.add(haupt.backup.kennung)
+    }
+  }
+  if (!haupt) throw new Error(t('Der letzte Teil des Backups fehlt („… von …“ im Namen). Er enthält die Daten und wird immer gebraucht.'))
+  if (kennungen.size > 1) throw new Error(t('Die ausgewählten Dateien gehören zu verschiedenen Backups. Bitte nur die Teile eines Backups auswählen.'))
+  return mitFehlendenTeilen(haupt, teile)
+}
+
+function mitFehlendenTeilen(s: GeleseneSicherung, teile: Map<number, Blob>): GeleseneSicherung {
+  const nummern = Array.from({ length: (s.backup.teile ?? 1) - 1 }, (_, i) => i + 1)
+  return { ...s, weitere: nummern.flatMap((n) => teile.get(n) ?? []), fehlendeTeile: nummern.filter((n) => !teile.has(n)) }
+}
+
+/** ZIP mit den Daten einlesen und prüfen. */
+export function backupLesen(zip: Uint8Array): GeleseneSicherung {
+  const inhalt = entpacken(zip)
   if (!inhalt['daten.json']) throw new Error(t('Die ZIP-Datei enthält keine daten.json – kein Backup dieser App.'))
   const backup = JSON.parse(strFromU8(inhalt['daten.json'])) as Backup
   if (backup.format !== FORMAT) throw new Error(t('Unbekanntes Backup-Format.'))
@@ -155,16 +296,19 @@ export function backupLesen(zip: Uint8Array): GeleseneSicherung {
   }
   // Backup aus Version 2.0 (vor den Prüfarten): Checkliste/Intervall des Typs → Prüfart, Antrieb → eigenschaften, letzte Prüfung → Fälligkeit
   if (!backup.tabellen.pruefart) backup.tabellen = aufPruefartenUmstellen(backup.tabellen)
+  return { backup, dateien: dateienAus(inhalt) }
+}
+
+function dateienAus(inhalt: Record<string, Uint8Array>): GeleseneSicherung['dateien'] {
   // Nur Buckets, die eine Sicherung dieser App enthält, und Pfade ohne „..“ oder leere Teile: ein untergeschobenes ZIP
   // soll keine Datei in einen anderen Bucket (z. B. den öffentlichen branding) oder an einen unerwarteten Ort legen
-  const dateien = Object.entries(inhalt)
+  return Object.entries(inhalt)
     .filter(([name]) => name.startsWith('dateien/') && !name.endsWith('/'))
     .map(([name, daten]) => {
       const [, bucket, ...rest] = name.split('/')
       return { bucket, pfad: rest.join('/'), inhalt: daten }
     })
     .filter((d) => (BUCKETS as readonly string[]).includes(d.bucket) && d.pfad.split('/').every((t) => t !== '' && t !== '.' && t !== '..'))
-  return { backup, dateien }
 }
 
 /** Datensicherung ohne Prüfarten in das Format ab Version 2.1 übersetzen (wie die Migration 20261022090000). */
@@ -377,13 +521,24 @@ export async function wiederherstellen(s: GeleseneSicherung, fortschritt: (t: st
   const { error: bestandFehler } = await supabase.rpc('bestand_zusammenfuehren')
   if (bestandFehler) bericht.fehler.push(t('Bestände zusammenführen: {fehler}', { fehler: bestandFehler.message }))
   let i = 0
-  for (const d of s.dateien) {
-    fortschritt(t('Dateien {n}/{gesamt} …', { n: ++i, gesamt: s.dateien.length }))
-    const endung = d.pfad.split('.').pop()?.toLowerCase() ?? ''
-    const { error } = await supabase.storage.from(d.bucket).upload(d.pfad, new Blob([d.inhalt as BlobPart], { type: MIME[endung] ?? 'application/octet-stream' }), { upsert: false })
-    if (!error) bericht.dateienHochgeladen++
-    else if (/exists|duplicate/i.test(error.message)) bericht.dateienVorhanden++
-    else bericht.fehler.push(t('Datei {pfad}: {fehler}', { pfad: `${d.bucket}/${d.pfad}`, fehler: error.message }))
+  const hochladen = async (dateien: GeleseneSicherung['dateien']) => {
+    for (const d of dateien) {
+      fortschritt(t('Dateien {n}/{gesamt} …', { n: ++i, gesamt: Math.max(i, s.backup.dateien || s.dateien.length) }))
+      const endung = d.pfad.split('.').pop()?.toLowerCase() ?? ''
+      const { error } = await mitWiederholung(() => supabase.storage.from(d.bucket)
+        .upload(d.pfad, new Blob([d.inhalt as BlobPart], { type: MIME[endung] ?? 'application/octet-stream' }), { upsert: false }), 1000)
+      if (!error) bericht.dateienHochgeladen++
+      else if (/exists|duplicate/i.test(error.message)) bericht.dateienVorhanden++
+      else bericht.fehler.push(t('Datei {pfad}: {fehler}', { pfad: `${d.bucket}/${d.pfad}`, fehler: error.message }))
+    }
+  }
+  await hochladen(s.dateien)
+  for (const teil of s.weitere ?? []) await hochladen(dateienAus(entpacken(await bytesVon(teil))))
+  if (s.fehlendeTeile?.length) {
+    bericht.hinweise.push(t('Teil {teile} des Backups fehlte, seine Dateien sind nicht wiederhergestellt. Sie lassen sich nachholen: alle Teile auswählen und noch einmal wiederherstellen.', { teile: s.fehlendeTeile.join(', ') }))
+  }
+  if (s.backup.fehlend?.length) {
+    bericht.hinweise.push(t('{n} Dateien fehlten schon beim Erstellen des Backups (Liste in FEHLENDE-DATEIEN.txt im ZIP).', { n: s.backup.fehlend.length }))
   }
   if (plan.aktivieren) {
     if (bericht.fehler.length) {

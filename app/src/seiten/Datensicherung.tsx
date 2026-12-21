@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { bestaetigen } from '../components/Bestaetigung'
+import { BackupMeldung } from '../components/BackupMeldung'
 import { RestoreBerichtAnzeige } from '../components/RestoreBericht'
 import { Fehler, Seite, Tabelle } from '../components/ui'
 import { restoreStandSetzen, useRestoreStand } from '../datensicherung/restoreStand'
-import { backupDateiname, backupErstellen, backupLesen, SCHEMA_STAND, wiederherstellen, type GeleseneSicherung } from '../datensicherung/sicherung'
+import { backupEinlesen, backupErstellen, SCHEMA_STAND, wiederherstellen, type BackupErgebnis, type GeleseneSicherung } from '../datensicherung/sicherung'
 import { herunterladen } from '../lib/csv'
 import { loggen } from '../lib/log'
 import { DIREKTE_ADRESSE, imFremdenRahmen } from '../lib/etikett'
@@ -21,6 +22,7 @@ export default function Datensicherung() {
   const [fortschritt, setFortschritt] = useState('')
   const [fehler, setFehler] = useState('')
   const [meldung, setMeldung] = useState('')
+  const [ergebnis, setErgebnis] = useState<BackupErgebnis | null>(null)
   const [gelesen, setGelesen] = useState<GeleseneSicherung | null>(null)
   // Bericht der Wiederherstellung außerhalb der Seite: sperrt die Verschlüsselung währenddessen das Gerät, bleibt er sichtbar
   const restore = useRestoreStand()
@@ -28,18 +30,20 @@ export default function Datensicherung() {
   const [letztes] = useState(() => { try { return localStorage.getItem(LETZTES_BACKUP) } catch { return null } })
 
   const sichern = async () => {
-    setFehler(''); setMeldung('')
+    setFehler(''); setMeldung(''); setErgebnis(null)
     try {
-      const { zip, backup, fehlendeDateien } = await backupErstellen(mitDateien, setFortschritt)
-      const name = backupDateiname('Backup_Tuerpruefung', backup)
-      herunterladen(zip as BlobPart, name, 'application/zip')
-      try { localStorage.setItem(LETZTES_BACKUP, backup.erstellt_am) } catch { /* egal */ }
+      const e = await backupErstellen({ praefix: 'Backup_Tuerpruefung', mitDateien, speichern: (zip, n) => herunterladen(zip as BlobPart, n, 'application/zip', 600_000) }, setFortschritt)
+      const { backup, namen, fehlend } = e
+      const name = namen.at(-1)!
+      setErgebnis(e)
+      // Ein unvollständiges zählt nicht als letztes Backup
+      if (!fehlend.length) try { localStorage.setItem(LETZTES_BACKUP, backup.erstellt_am) } catch { /* egal */ }
       const summe = Object.entries(backup.anzahl).filter(([t]) => t !== 'audit_log').reduce((a, [, n]) => a + n, 0)
-      void loggen('Backup erstellt', `${name}: ${summe} Datensätze${mitDateien ? `, ${backup.dateien} Dateien` : ', ohne Dateien'}`)
+      void loggen('Backup erstellt', `${name}: ${summe} Datensätze${mitDateien ? `, ${backup.dateien} Dateien` : ', ohne Dateien'}${namen.length > 1 ? `, ${namen.length} Teile` : ''}${fehlend.length ? `, UNVOLLSTÄNDIG: ${fehlend.length} Dateien fehlen` : ''}`)
+      if (fehlend.length) return
       setMeldung((mitDateien
         ? t('Backup „{name}“ erstellt: {n} Datensätze, {m} Dateien.', { name, n: summe, m: backup.dateien })
         : t('Backup „{name}“ erstellt: {n} Datensätze.', { name, n: summe }))
-        + (fehlendeDateien.length ? ` ${t('{n} Datei(en) waren im Speicher nicht vorhanden.', { n: fehlendeDateien.length })}` : '')
         + ` ${t('Bitte an einem sicheren Ort außerhalb dieses Geräts ablegen.')}`)
     } catch (e) {
       setFehler(fehlertext(e))
@@ -48,11 +52,11 @@ export default function Datensicherung() {
     }
   }
 
-  const einlesen = async (datei: File | undefined) => {
+  const einlesen = async (dateien: File[]) => {
     setFehler(''); restoreStandSetzen(null); setGelesen(null)
-    if (!datei) return
+    if (!dateien.length) return
     try {
-      setGelesen(backupLesen(new Uint8Array(await datei.arrayBuffer())))
+      setGelesen(await backupEinlesen(dateien))
     } catch (e) {
       setFehler(fehlertext(e))
     }
@@ -115,11 +119,17 @@ export default function Datensicherung() {
         </p>
         <div>
           <label htmlFor="backup-datei">{t('Backup-Datei (.zip)')}</label>
-          <input id="backup-datei" type="file" accept=".zip,application/zip" disabled={laeuft} onChange={(e) => void einlesen(e.target.files?.[0])} />
+          <p id="backup-datei-hinweis" className="text-xs text-slate-500">{t('Besteht das Backup aus mehreren Teilen, bitte alle zusammen auswählen.')}</p>
+          <input id="backup-datei" type="file" multiple aria-describedby="backup-datei-hinweis" accept=".zip,application/zip" disabled={laeuft} onChange={(e) => void einlesen([...e.target.files ?? []])} />
         </div>
         {gelesen && (
           <div className="space-y-2 text-sm">
-            <p>{t('Backup vom')} <strong>{zeit(gelesen.backup.erstellt_am)}</strong> ({gelesen.backup.erstellt_von}) · {t('{n} Dateien', { n: gelesen.dateien.length })} · {t('Datenbank {stand}', { stand: gelesen.backup.datenbank ?? gelesen.backup.schema })}</p>
+            <p>{t('Backup vom')} <strong>{zeit(gelesen.backup.erstellt_am)}</strong> ({gelesen.backup.erstellt_von}) · {t('{n} Dateien', { n: gelesen.backup.dateien || gelesen.dateien.length })} · {t('Datenbank {stand}', { stand: gelesen.backup.datenbank ?? gelesen.backup.schema })}</p>
+            {!!gelesen.fehlendeTeile?.length && (
+              <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-amber-900">
+                {t('Es fehlt Teil {teile} von {n}. Ohne ihn werden die Daten, aber nicht alle Dateien wiederhergestellt. Bitte alle Teile zusammen auswählen.', { teile: gelesen.fehlendeTeile.join(', '), n: gelesen.backup.teile ?? 1 })}
+              </p>
+            )}
             {neueresSchema && <Fehler text={t('Das Backup stammt von einer neueren App-Version. Bitte erst die App aktualisieren.')} />}
             <Tabelle kopf={[t('Tabelle'), t('Datensätze im Backup')]}>
               {Object.entries(gelesen.backup.anzahl).map(([tabelle, n]) => (
@@ -134,6 +144,7 @@ export default function Datensicherung() {
 
       {(fortschritt || restore.fortschritt) && <p role="status" aria-live="polite" className="rounded-md border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">{fortschritt || restore.fortschritt}</p>}
       {meldung && <div role="status" className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800">{meldung}</div>}
+      {ergebnis && <BackupMeldung ergebnis={ergebnis} />}
       <Fehler text={fehler} />
     </Seite>
   )

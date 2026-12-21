@@ -321,6 +321,9 @@ export const SERVER: Record<string, string> = {
   // Melder tauschen (20261221090000_element_tausch.sql)
   'Der alte Melder gehört nicht zu dieser Anlage': 'The old detector does not belong to this system',
   'Keine Berechtigung, den alten Melder stillzulegen': 'No permission to decommission the old detector',
+  // Melder umsortieren (20261221110000_elemente_umnummerieren.sql)
+  'Beim Umsortieren dürfen nur die vorhandenen Nummern neu verteilt werden': 'Reordering may only redistribute the existing numbers',
+  'Die Nummern wurden inzwischen geändert. Bitte erneut versuchen.': 'The numbers have been changed in the meantime. Please try again.',
   // Dateiablage je Anlage (20261221100000_anlage_dateien.sql)
   'Nur Admins und Planer dürfen Dateien ändern': 'Only admins and planners may change files',
   'Dateien und Ordner bleiben bei ihrer Anlage': 'Files and folders stay with their system',

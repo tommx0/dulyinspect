@@ -1149,6 +1149,9 @@ isOneToOne: false
 "elemente_stand_zuruecknehmen":
 { Args: { "p_element_ids": (string)[],"p_pruefart_id": string }; Returns: number
                            },
+"elemente_umnummerieren":
+{ Args: { "p_anlage_id": string,"p_nummern": Json }; Returns: undefined
+                           },
 "ersteinrichtung_offen":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },

@@ -8,13 +8,13 @@ export function csvText(zeilen: (string | number | null | undefined)[][]): strin
   return '﻿' + zeilen.map((z) => z.map(zelle).join(';')).join('\r\n')
 }
 
-/** Datei im Browser speichern. */
-export function herunterladen(inhalt: BlobPart, name: string, typ: string) {
+/** Datei im Browser speichern. `bereitMs`: so lange bleibt sie abrufbar, falls der Browser erst nachfragt (mehrere Downloads). */
+export function herunterladen(inhalt: BlobPart, name: string, typ: string, bereitMs = 10_000) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([inhalt], { type: typ }))
   a.download = name
   document.body.appendChild(a)
   a.click()
   a.remove()
-  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+  setTimeout(() => URL.revokeObjectURL(a.href), bereitMs)
 }
