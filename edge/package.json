@@ -4,9 +4,9 @@
   "type": "module",
   "description": "npm packages of the Edge Functions (app/supabase/functions), bundled into the image by bundle.mjs",
   "dependencies": {
-    "@supabase/supabase-js": "2.117.2",
-    "nodemailer": "10.5.0",
-    "postgres": "3.4.5"
+    "@supabase/supabase-js": "2.120.1",
+    "nodemailer": "10.6.7",
+    "postgres": "4.3.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
