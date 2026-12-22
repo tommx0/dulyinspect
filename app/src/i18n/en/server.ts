@@ -331,4 +331,6 @@ export const SERVER: Record<string, string> = {
   'Ein Ordner lässt sich nicht in sich selbst verschieben': 'A folder cannot be moved into itself',
   'Dieser Dateityp ist nicht erlaubt': 'This file type is not allowed',
   'Der Speicherort gehört nicht zu dieser Anlage': 'The storage location does not belong to this system',
+  // Bestätigung der Bedingungen (20261222090000_lizenz_admin_freigabe.sql)
+  'Nur ein Administrator kann die Nutzungs- und Lizenzbedingungen bestätigen': 'Only an administrator can confirm the terms of use and licence terms',
 }

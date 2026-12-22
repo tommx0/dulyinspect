@@ -7,6 +7,28 @@ version in `app/SOURCE`. From 2.91.0 on, each version is published for Intel/AMD
 To update, change the image tag (or pull `latest`) and recreate the container. On the first start
 with a new version, a full backup is written before anything else starts (see README).
 
+## 2.105.0 – 2026-12-22
+
+One database migration, applied automatically on the first start. Includes 2.104.0, which was not
+published separately.
+
+**Please note after updating:** an administrator has to log in once after **every** new version and
+acknowledge the licence and usage notes. Until then, the app is paused for inspectors and planners. This
+also applies when the container pulls `latest` automatically.
+
+**Licence notes after an update**
+
+- One administrator acknowledges the notes for the whole instance. It is an acknowledgement only: it adds
+  no obligations to the AGPL-3.0, and you do not have to accept the licence to run the software.
+- Inspectors and planners see that the confirmation is pending and continue automatically afterwards.
+  Devices started offline are not paused; entries on the device are kept.
+- Name, time, version and licence are recorded (no IP address), see Settings and the log files.
+
+**User guide**
+
+- **Search** at the top of the online guide, with a list of matches and highlighting.
+- Long labels and tables now wrap on phones.
+
 ## 2.103.0 – 2026-12-21
 
 One database migration, applied automatically on the first start.

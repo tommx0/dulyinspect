@@ -133,7 +133,7 @@ function LizenzbedingungenSeite({ vonInnen }: { vonInnen: boolean }) {
     )
   }
   return (
-    <Vollbild titel={t('Lizenzbedingungen')} vonInnen={vonInnen}>
+    <Vollbild titel={t('Nutzungs- und Lizenzbedingungen')} vonInnen={vonInnen}>
       <div className="karte p-5">
         <RechtstextInhalt text={LIZENZBEDINGUNGEN} />
         <p className="mt-4 border-t border-slate-100 pt-3 text-sm text-slate-500">
@@ -208,7 +208,7 @@ export function RechtsLinks({ mitHilfe = false, className = '' }: { mitHilfe?: b
     <p className={`flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-slate-500 ${className}`}>
       {link('impressum', t('Impressum'))}
       {link('datenschutz', t('Datenschutz'))}
-      <a className="hover:underline" href="#/lizenzbedingungen">{LIZENZ_LINK ? t('Lizenz') : t('Lizenzbedingungen')}</a>
+      <a className="hover:underline" href="#/lizenzbedingungen">{LIZENZ_LINK ? t('Lizenz') : t('Nutzungs- und Lizenzbedingungen')}</a>
       <a className="hover:underline" href="#/lizenzen">{t('Open Source')}</a>
       {mitHilfe && <a className="hover:underline" href="./anleitung/index.html" target="_blank" rel="noopener">{t('Bedienungsanleitung')}</a>}
       <SpracheUmschalter />

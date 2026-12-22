@@ -7,8 +7,8 @@ export const ENTWICKLER_ZEIGEN = import.meta.env?.VITE_ENTWICKLER !== 'nein'
 
 /**
  * Freie Fassung (Einzelinstanz-Image): VITE_LIZENZ_LINK = Adresse des Lizenztexts (LICENSE im Repository).
- * Dann gelten nicht die Lizenzbedingungen des Entwicklers: keine Bestätigung nach der Anmeldung, die Seite #/lizenzbedingungen
- * verweist auf den Link. VITE_LIZENZ_NAME benennt die Lizenz dort (z. B. „GNU AGPL-3.0“).
+ * Dann gelten nicht die Lizenzbedingungen des Entwicklers: der Admin nimmt nach einem Update nur den Hinweis
+ * auf diese Lizenz zur Kenntnis, die Seite #/lizenzbedingungen verweist auf den Link. VITE_LIZENZ_NAME benennt die Lizenz dort (z. B. „GNU AGPL-3.0“).
  */
 export const LIZENZ_LINK: string = import.meta.env?.VITE_LIZENZ_LINK || ''
 export const LIZENZ_NAME: string = import.meta.env?.VITE_LIZENZ_NAME || t('Lizenz')

@@ -717,13 +717,13 @@ isOneToOne: false
                   ]
                 },"lizenz_akzeptanz": {
                   Row: {
-                    "akzeptiert_am": string,"benutzer_id": string,"benutzer_name": string,"id": string,"lizenz_stand": string | null,"version": string
+                    "akzeptiert_am": string,"benutzer_id": string,"benutzer_name": string,"id": string,"lizenz_stand": string | null,"rolle": string | null,"version": string
                   }
                   Insert: {
-                    "akzeptiert_am"?: string,"benutzer_id": string,"benutzer_name": string,"id"?: string,"lizenz_stand"?: string | null,"version": string
+                    "akzeptiert_am"?: string,"benutzer_id": string,"benutzer_name": string,"id"?: string,"lizenz_stand"?: string | null,"rolle"?: string | null,"version": string
                   }
                   Update: {
-                    "akzeptiert_am"?: string,"benutzer_id"?: string,"benutzer_name"?: string,"id"?: string,"lizenz_stand"?: string | null,"version"?: string
+                    "akzeptiert_am"?: string,"benutzer_id"?: string,"benutzer_name"?: string,"id"?: string,"lizenz_stand"?: string | null,"rolle"?: string | null,"version"?: string
                   }
                   Relationships: [
                     {
@@ -1244,6 +1244,9 @@ isOneToOne: false
 { Args: { "p_stand"?: string,"p_version": string,"p_zeitpunkt"?: string }; Returns: undefined
                            },
 "lizenz_akzeptiert":
+{ Args: { "p_version": string }; Returns: boolean
+                           },
+"lizenz_freigabe":
 { Args: { "p_version": string }; Returns: boolean
                            },
 "log_benutzer":

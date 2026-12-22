@@ -9,7 +9,7 @@ export const ALLGEMEIN: Record<string, string> = {
   'Impressum': 'Legal notice',
   'Datenschutz': 'Privacy',
   'Lizenz': 'Licence',
-  'Lizenzbedingungen': 'Licence terms',
+  'Nutzungs- und Lizenzbedingungen': 'Terms of use and licence terms',
   'Bedienungsanleitung': 'User guide',
   // Hinweis des Einzel-Images in konfig.js (anlagenpruefung-einzel: common.sh)
   'Steht im Datenordner des Containers in der Datei SETUP_KEY.txt und im Protokoll des Containers.': 'Found in the file SETUP_KEY.txt in the container\'s data folder and in the container log.',

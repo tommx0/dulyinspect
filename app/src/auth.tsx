@@ -11,11 +11,9 @@ import { Ersteinrichtung } from './components/Ersteinrichtung'
 import { RechtsLinks } from './components/Rechtstext'
 import { Logo } from './components/Logo'
 import { PasswortAendern } from './components/PasswortAendern'
-import { LizenzHinweis } from './components/LizenzHinweis'
 import { VorschauHinweis } from './components/VorschauHinweis'
 import { ZweiFaktor } from './components/ZweiFaktor'
 import { VerschluesselungHinweis, Verschluesselungssperre } from './components/Verschluesselungssperre'
-import { lizenzAkzeptieren, lizenzAkzeptiert, lizenzInDatenbankPruefen, lizenzNachmelden } from './lib/lizenzAkzeptanz'
 import { loggen, logAbschliessen } from './lib/log'
 import { aktivitaetMerken, aktivitaetVergessen, anmeldedauer, ANMELDEDAUER_TEXT, anmeldedauerMerken, inaktivAbgelaufen, type Anmeldedauer } from './lib/anmeldedauer'
 import { eigeneSachkundeVergessen } from './lib/sachkunde'
@@ -27,7 +25,6 @@ import {
 import { VORSCHAU, vorschauBestaetigtFuer, vorschauMerken } from './lib/vorschau'
 import { DEMO, demoSchreibenErlauben, demoSperreAktiv } from './lib/demo'
 import { simulationenVergessen } from './lib/demoCheckliste'
-import { LIZENZ_LINK } from './lib/entwickler'
 import { profilFehltGrund, zweiFaktorStand, type ZweiFaktorStand } from './lib/zweiFaktor'
 import { Auswahl } from './components/Auswahl'
 
@@ -114,9 +111,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [benutzer, setBenutzer] = useState<Zeile<'benutzer'> | null>(null)
   const [profilFehler, setProfilFehler] = useState('')
   const [hinweisBestaetigt, setHinweisBestaetigt] = useState(vorschauBestaetigtFuer)
-  // Lizenzbedingungen dieser App-Version: Benutzer, für den sie akzeptiert sind bzw. noch gefragt werden muss
-  const [lizenzOk, setLizenzOk] = useState<string | null>(null)
-  const [lizenzFrage, setLizenzFrage] = useState<string | null>(null)
   const [zweiFaktor, setZweiFaktor] = useState<ZweiFaktorStand | null>(null)
   const [pruefRunde, setPruefRunde] = useState(0)
   const zweiFaktorPruefen = () => setPruefRunde((n) => n + 1)
@@ -240,22 +234,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [benutzerId])
 
-  useEffect(() => {
-    if (!benutzerId) return
-    let aktiv = true
-    if (lizenzAkzeptiert(benutzerId)) {
-      setLizenzOk(benutzerId)
-      void lizenzNachmelden(benutzerId)
-    } else {
-      void lizenzInDatenbankPruefen(benutzerId).then((ja) => {
-        if (!aktiv) return
-        if (ja) setLizenzOk(benutzerId)
-        else setLizenzFrage(benutzerId)
-      })
-    }
-    return () => { aktiv = false }
-  }, [benutzerId])
-
   /**
    * Der Schlüssel der Verschlüsselung bleibt auf dem Gerät, außer `schluesselLoeschen` (Häkchen beim Abmelden).
    * `automatisch`: ohne Rückfrage – nicht übertragene Änderungen bleiben liegen.
@@ -354,12 +332,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   if (!benutzer) return <Vollbild>{t('Laden …')}</Vollbild>
   if (VORSCHAU && hinweisBestaetigt !== benutzer.id) {
     return <VorschauHinweis onBestaetigt={() => { vorschauMerken(benutzer.id); setHinweisBestaetigt(benutzer.id) }} onAbmelden={abmelden} />
-  }
-
-  // Freie Fassung (VITE_LIZENZ_LINK): keine Lizenzbedingungen des Entwicklers zu bestätigen
-  if (!LIZENZ_LINK && lizenzOk !== benutzer.id) {
-    if (lizenzFrage !== benutzer.id) return <Vollbild>{t('Laden …')}</Vollbild>
-    return <LizenzHinweis onAkzeptiert={() => { void lizenzAkzeptieren(benutzer.id); setLizenzOk(benutzer.id) }} onAbmelden={abmelden} />
   }
 
   if (wiederherstellen === benutzer.id) {

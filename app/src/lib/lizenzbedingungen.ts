@@ -1,9 +1,9 @@
-// Lizenzbedingungen des Entwicklers – für alle Instanzen gleich, daher im Code statt in der Datenbank.
+// Nutzungs- und Lizenzbedingungen des Entwicklers – für alle Instanzen gleich, daher im Code statt in der Datenbank.
 // Format wie Impressum/Datenschutz (siehe bloecke in rechtstext.ts).
-export const LIZENZBEDINGUNGEN_STAND = 'November 2026'
+export const LIZENZBEDINGUNGEN_STAND = 'Dezember 2026'
 
 export const LIZENZBEDINGUNGEN = `# § 1 Geltungsbereich und Vertragspartner
-(1) Diese Lizenzbedingungen regeln die Nutzung der Software „DulyInspect“ einschließlich der zugehörigen Bedienungsanleitung und aller Updates, die der Lizenzgeber bereitstellt (zusammen „Software“).
+(1) Diese Nutzungs- und Lizenzbedingungen (nachfolgend „Lizenzbedingungen“) regeln die Nutzung der Software „DulyInspect“ einschließlich der zugehörigen Bedienungsanleitung und aller Updates, die der Lizenzgeber bereitstellt (zusammen „Software“).
 
 (2) Lizenzgeber ist:
 Thomas Marx, MX-Smart-Tech

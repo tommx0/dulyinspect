@@ -25,8 +25,8 @@ Datenbank, Benutzerkonten und Dateien (Fotos, Unterschriften, Protokolle, Unterl
 - Prüfungen: Kunden, Objekte, Anlagen, Ergebnisse, Messwerte, Mängel und Fotos, dazu Namen und Unterschriften der Prüfer und gegebenenfalls des Kundenvertreters. Daraus entstehen die Prüfprotokolle als PDF.
 - Ansprechpartner bei Kunden: Name, Telefonnummer und E-Mail-Adresse, außerdem Zugangshinweise zu Objekten.
 - Änderungsprotokoll und Logdateien: wer wann welche Daten angelegt, geändert oder gelöscht hat, mit den vorherigen und den neuen Werten.
-- Fehlerprotokoll: technische Meldung, betroffene Seite, App-Version, Browserkennung und Benutzer.${lizenz ? `
-- Lizenzbedingungen: wann Sie ihnen in welcher App-Version zugestimmt haben.` : ''}
+- Fehlerprotokoll: technische Meldung, betroffene Seite, App-Version, Browserkennung und Benutzer.
+- ${lizenz ? 'Nutzungs- und Lizenzbedingungen: welcher Administrator sie wann für welche App-Version bestätigt hat.' : 'Hinweis zur Lizenz: welcher Administrator ihn wann für welche App-Version zur Kenntnis genommen hat.'}
 
 Fotos sollen nur Anlagen, Bauteile und Mängel zeigen. Bitte achten Sie darauf, dass keine Personen erkennbar sind.
 
@@ -80,8 +80,8 @@ The database, user accounts and files (photos, signatures, reports, system docum
 - Inspections: customers, sites, systems, results, measured values, defects and photos, plus names and signatures of the inspectors and, where applicable, of the customer’s representative. The inspection reports (PDF) are created from this data.
 - Contacts at customers: name, phone number and email address, as well as access notes for sites.
 - Change log and log files: who created, changed or deleted which data and when, including the previous and new values.
-- Error log: technical message, page concerned, app version, browser identification and user.${lizenz ? `
-- Licence terms: when you accepted them and in which app version.` : ''}
+- Error log: technical message, page concerned, app version, browser identification and user.
+- ${lizenz ? 'Terms of use and licence terms: which administrator confirmed them, when and for which app version.' : 'Licence notice: which administrator acknowledged it, when and for which app version.'}
 
 Photos should show only systems, components and defects. Please make sure that no people are recognisable.
 

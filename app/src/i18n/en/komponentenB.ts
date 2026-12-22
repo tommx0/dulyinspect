@@ -178,12 +178,29 @@ export const KOMPONENTENB: Record<string, string> = {
 
   // Lesbarkeit, Lizenz, Sichtbarkeit
   'Nicht lesbar: falscher Schlüssel oder beschädigte Daten': 'Not readable: wrong key or damaged data',
-  'Lizenzbedingungen akzeptieren': 'Accept licence terms',
-  'Version {version} · Stand der Lizenzbedingungen: {stand}. Bitte lesen Sie die Bedingungen und akzeptieren Sie sie, um die App zu nutzen.':
-    'Version {version} · Licence terms as of: {stand}. Please read the terms and accept them to use the app.',
-  'Text der Lizenzbedingungen': 'Text of the licence terms',
-  'Ich habe die Lizenzbedingungen gelesen und akzeptiere sie.': 'I have read the licence terms and accept them.',
-  'Akzeptieren und fortfahren': 'Accept and continue',
+  'Nutzungs- und Lizenzbedingungen bestätigen': 'Confirm terms of use and licence terms',
+  'Version {version} · Stand der Bedingungen: {stand}. Bitte bestätigen Sie die Bedingungen als Administrator für alle Benutzer. Bis dahin ist die App für Prüfer und Planer angehalten.':
+    'Version {version} · Terms as of: {stand}. Please confirm the terms as administrator on behalf of all users. Until then, the app is paused for inspectors and planners.',
+  'Text der Nutzungs- und Lizenzbedingungen': 'Text of the terms of use and licence terms',
+  'Ich habe die Nutzungs- und Lizenzbedingungen gelesen und akzeptiere sie.': 'I have read the terms of use and licence terms and accept them.',
+  'Lizenz und Nutzungshinweise': 'Licence and usage notes',
+  'Version {version} · Lizenz: {lizenz}. Bitte nehmen Sie die Hinweise als Administrator einmal je Version zur Kenntnis. Bis dahin ist die App für Prüfer und Planer angehalten.':
+    'Version {version} · Licence: {lizenz}. Please acknowledge the notes as administrator once per version. Until then, the app is paused for inspectors and planners.',
+  'Ich habe die Hinweise zur Kenntnis genommen.': 'I have taken note of this information.',
+  'Die Software wird ohne Gewährleistung bereitgestellt, soweit das Gesetz es zulässt. Einzelheiten stehen im Lizenztext.':
+    'The software is provided without warranty, to the extent permitted by law. See the licence text for details.',
+  'Die Software hilft beim Dokumentieren von Prüfungen und ersetzt nicht die Sachkunde der Prüfer. Mitgelieferte Checklisten sind unverbindliche Vorlagen.':
+    'The software helps to document inspections and does not replace the competence of the inspectors. The checklists supplied are non-binding templates.',
+  'Diese Kenntnisnahme fügt der Lizenz keine Pflichten hinzu. Um die Software auszuführen, müssen Sie der Lizenz nicht zustimmen.':
+    'This acknowledgement adds no obligations to the licence. You do not have to accept the licence in order to run the software.',
+  'Die Bestätigung konnte nicht gespeichert werden: {fehler}': 'The confirmation could not be saved: {fehler}',
+  'Bestätigung durch den Administrator steht aus': 'Waiting for confirmation by the administrator',
+  'Die App wurde aktualisiert (Version {version}). Ein Administrator muss sich anmelden und die Nutzungs- und Lizenzbedingungen bestätigen. Danach geht es hier von selbst weiter.':
+    'The app has been updated (version {version}). An administrator must log in and confirm the terms of use and licence terms. This page then continues by itself.',
+  'Die App wurde aktualisiert (Version {version}). Ein Administrator muss sich anmelden und die Hinweise zur Lizenz zur Kenntnis nehmen. Danach geht es hier von selbst weiter.':
+    'The app has been updated (version {version}). An administrator must log in and acknowledge the licence notes. This page then continues by itself.',
+  'Laufende Prüfungen und noch nicht übertragene Eingaben auf diesem Gerät bleiben erhalten. Bitte nicht abmelden, solange noch Eingaben zu übertragen sind.':
+    'Ongoing inspections and entries not yet transferred are kept on this device. Please do not log out while entries are still waiting to be transferred.',
   'Dieser Bereich ist für Prüfer nicht freigegeben.': 'This area is not available to inspectors.',
 
   // Passwort ändern

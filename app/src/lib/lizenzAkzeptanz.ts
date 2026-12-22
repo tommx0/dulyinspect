@@ -1,40 +1,42 @@
-// Lizenzbedingungen müssen je Benutzer nach der Erstinstallation und nach jedem Update (neue App-Version) einmal akzeptiert werden.
-// Der Nachweis (Benutzer, Zeitpunkt, Version) liegt in der Datenbank (lizenz_akzeptanz). Zusätzlich merkt sich das Gerät die akzeptierte
-// Version, damit die Abfrage offline nicht wiederkommt; eine ohne Netz erteilte Zustimmung wird später nachgemeldet.
+// Nach der Ersteinrichtung und nach jedem Update (neue App-Version) bestätigt ein Admin die Nutzungs- und Lizenzbedingungen für die
+// ganze Instanz. Der Nachweis (Person, Zeitpunkt, Version, Stand) liegt in der Datenbank (lizenz_akzeptanz); nur ein Admin kann ihn
+// anlegen (lizenz_akzeptieren). Das Gerät merkt sich die bestätigte Version und fragt danach nicht mehr nach.
+import { LIZENZ_LINK, LIZENZ_NAME } from './entwickler'
 import { LIZENZBEDINGUNGEN_STAND } from './lizenzbedingungen'
-import { supabase } from './supabase'
+import { fehlertext, supabase } from './supabase'
 
-const schluessel = (userId: string) => `tuerpruefung:lizenz-akzeptiert:${userId}`
-const offenSchluessel = (userId: string) => `tuerpruefung:lizenz-offen:${userId}`
+const SCHLUESSEL = 'tuerpruefung:lizenz-freigabe'
+/** Länger wird vor Ort bei schlechtem Netz nicht gewartet, dann gilt das Gerät als offline. */
+const WARTEN_MS = 8000
 
-export function lizenzAkzeptiert(userId: string): boolean {
-  try { return localStorage.getItem(schluessel(userId)) === __APP_VERSION__ } catch { return false }
+function merken() {
+  try { localStorage.setItem(SCHLUESSEL, __APP_VERSION__) } catch { /* Speicher gesperrt: beim nächsten Start erneut fragen */ }
 }
 
-function lizenzMerken(userId: string) {
-  try { localStorage.setItem(schluessel(userId), __APP_VERSION__) } catch { /* Speicher gesperrt: Abfrage kommt beim nächsten Start erneut */ }
+export function freigabeGemerkt(): boolean {
+  try { return localStorage.getItem(SCHLUESSEL) === __APP_VERSION__ } catch { return false }
 }
 
-/** Gerät ohne Merker (neues Gerät, geleerter Speicher): Hat der Benutzer diese Version laut Datenbank schon akzeptiert? */
-export async function lizenzInDatenbankPruefen(userId: string): Promise<boolean> {
-  const { data, error } = await supabase.rpc('lizenz_akzeptiert', { p_version: __APP_VERSION__ })
-  if (error || !data) return false
-  lizenzMerken(userId)
-  return true
+/**
+ * Ist diese App-Version bestätigt? Nur ein klares Nein der Datenbank hält die App an. Ohne Verbindung (Prüfung vor Ort), bei einer
+ * Störung oder solange die Datenbank die Funktion noch nicht hat (Update steht aus, siehe SchemaPruefung) wird weitergearbeitet.
+ */
+export async function freigabePruefen(): Promise<boolean> {
+  if (freigabeGemerkt()) return true
+  if (!navigator.onLine) return true
+  const { data, error } = await supabase.rpc('lizenz_freigabe', { p_version: __APP_VERSION__ }).abortSignal(AbortSignal.timeout(WARTEN_MS))
+  if (error || data !== false) {
+    if (!error && data) merken()
+    return true
+  }
+  return false
 }
 
-/** Zustimmung festhalten: sofort auf dem Gerät, in der Datenbank sobald erreichbar (Zeitpunkt = Klick, nicht Übertragung). */
-export async function lizenzAkzeptieren(userId: string) {
-  lizenzMerken(userId)
-  try { localStorage.setItem(offenSchluessel(userId), new Date().toISOString()) } catch { /* ohne Speicher nur ein Versuch */ }
-  await lizenzNachmelden(userId)
-}
-
-/** Noch nicht übertragene Zustimmung an die Datenbank melden (beim Start und nach dem Akzeptieren). */
-export async function lizenzNachmelden(userId: string) {
-  let zeit: string | null = null
-  try { zeit = localStorage.getItem(offenSchluessel(userId)) } catch { /* egal */ }
-  if (!zeit) return
-  const { error } = await supabase.rpc('lizenz_akzeptieren', { p_version: __APP_VERSION__, p_stand: LIZENZBEDINGUNGEN_STAND, p_zeitpunkt: zeit })
-  if (!error) try { localStorage.removeItem(offenSchluessel(userId)) } catch { /* egal */ }
+/** Als Admin bestätigen. Liefert eine Fehlermeldung oder '' – erst mit dem Nachweis in der Datenbank gilt die Bestätigung. */
+export async function freigeben(): Promise<string> {
+  // Freie Fassung: zur Kenntnis genommen wird die Lizenz im Repository, nicht die Bedingungen des Entwicklers
+  const { error } = await supabase.rpc('lizenz_akzeptieren', { p_version: __APP_VERSION__, p_stand: LIZENZ_LINK ? LIZENZ_NAME : LIZENZBEDINGUNGEN_STAND })
+  if (error) return fehlertext(error)
+  merken()
+  return ''
 }

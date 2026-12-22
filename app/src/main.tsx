@@ -7,6 +7,7 @@ import { BestaetigungsHost } from './components/Bestaetigung'
 import { FehlerSeite } from './components/FehlerSeite'
 import { fehlerFaengerInstallieren } from './lib/fehlerMelden'
 import { NurSichtbar } from './components/NurSichtbar'
+import { LizenzFreigabe } from './components/LizenzFreigabe'
 import { SchemaPruefung } from './components/SchemaPruefung'
 import { anwenden, ausCache } from './lib/erscheinungsbild'
 import { RechtstextHost } from './components/Rechtstext'
@@ -120,7 +121,9 @@ createRoot(document.getElementById('root')!).render(
       <>
         <AuthProvider>
           <SchemaPruefung>
-            <RouterProvider router={router} />
+            <LizenzFreigabe>
+              <RouterProvider router={router} />
+            </LizenzFreigabe>
           </SchemaPruefung>
         </AuthProvider>
         {/* außerhalb des Logins: Service Worker wird schon beim ersten Aufruf registriert */}

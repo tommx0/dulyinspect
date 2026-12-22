@@ -202,7 +202,7 @@ const GRUPPEN: { gruppe: string; punkte: Punkt[] }[] = [
   ] },
   { gruppe: t('Rechtliches'), punkte: [
     { pfad: 'rechtstexte', titel: t('Impressum und Datenschutz'), text: t('Öffentliche Rechtstexte der App'), Symbol: Scale, inhalt: <RechtstexteBereich /> },
-    { pfad: 'lizenzzustimmungen', titel: t('Zustimmungen zur Lizenz'), text: t('Wer den Lizenzbedingungen wann zugestimmt hat'), Symbol: Signature, inhalt: <LizenzNachweisBereich /> },
+    { pfad: 'lizenzzustimmungen', titel: t('Bestätigungen der Lizenz'), text: t('Welcher Admin die Bedingungen nach einem Update wann bestätigt hat'), Symbol: Signature, inhalt: <LizenzNachweisBereich /> },
   ] },
   { gruppe: t('System'), punkte: [
     { pfad: 'inbetriebnahme', titel: t('Inbetriebnahme'), text: t('Schritt für Schritt durch die Einrichtung: Firmendaten, Anlagen, Vorlagen, Rechtstexte, Benutzer'), Symbol: ListChecks, inhalt: <Navigate to="/inbetriebnahme" replace /> },

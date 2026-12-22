@@ -73,6 +73,31 @@
     nav.inhalt { position: static; max-height: none; border-bottom: 1px solid var(--linie); padding-bottom: 20px; }
   }
 
+  /* Suche (suche.js blendet sie ein) */
+  .suche { position: sticky; top: 0; z-index: 10; background: var(--grund); border-bottom: 1px solid var(--linie); }
+  .suche-innen { position: relative; max-width: 1180px; margin: 0 auto; padding: 10px 16px; }
+  .suche input { display: block; width: 100%; height: 44px; padding: 0 14px; font: inherit; color: var(--text); background: var(--flaeche); border: 1px solid #94a3b8; border-radius: 8px; }
+  .suche input::placeholder { color: var(--text-2); opacity: 1; }
+  .suche input:focus { outline: 3px solid var(--akzent); outline-offset: 0; border-color: var(--text); }
+  .suche-fenster { position: absolute; left: 16px; right: 16px; top: calc(100% - 4px); max-height: min(65vh, 560px); overflow-y: auto; overscroll-behavior: contain; background: var(--flaeche); border: 1px solid var(--linie); border-radius: 8px; box-shadow: 0 12px 32px rgba(0,0,0,.22); }
+  .suche-meldung { margin: 0; padding: 10px 14px; font-size: 13px; color: var(--text-2); }
+  .suche-treffer { list-style: none; margin: 0; padding: 0; }
+  .suche-treffer li { margin: 0; padding: 10px 14px; border-top: 1px solid var(--linie); cursor: pointer; overflow-wrap: anywhere; }
+  .suche-treffer li:hover, .suche-treffer li[aria-selected="true"] { background: var(--akzent-hell); }
+  .suche-treffer span { display: block; }
+  .suche-treffer .pfad { font-size: 12px; color: var(--text-2); }
+  .suche-treffer .name { font-weight: 600; }
+  .suche-treffer .auszug { font-size: 14px; line-height: 1.45; color: var(--text-2); }
+  .suche mark { background: var(--akzent); color: #1c1c1c; border-radius: 2px; }
+  ::highlight(suche) { background-color: #fce400; color: #1c1c1c; }
+  main :is(h2, h3, h4):focus { outline: none; }
+  .mit-suche { scroll-padding-top: 81px; }
+  @media (min-width: 901px) {
+    .suche-innen { padding-left: 306px; }
+    .suche-fenster { left: 306px; }
+    .mit-suche nav.inhalt { top: 65px; max-height: calc(100vh - 65px); }
+  }
+
   /* Text */
   h1 { font-size: 34px; line-height: 1.15; margin: 0 0 8px; }
   h2 { font-size: 26px; line-height: 1.2; margin: 56px 0 16px; padding-top: 12px; border-top: 4px solid var(--akzent); }
@@ -106,6 +131,10 @@
   th { background: color-mix(in srgb, var(--linie) 45%, transparent); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
   tr:last-child td { border-bottom: 0; }
   .tabelle-scroll { overflow-x: auto; }
+
+  /* Nichts breiter als die Seite: sonst schiebt sich am Handy auch die Suchleiste aus dem Bild */
+  @media screen { .ui { display: inline-block; max-width: 100%; white-space: normal; line-height: 1.2; } }
+  @media screen and (max-width: 640px) { .badge { white-space: normal; } th, td { overflow-wrap: anywhere; padding-inline: 8px; } }
 
   /* Bilder */
   .mit-bild { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 28px; align-items: start; margin: 8px 0 24px; }
@@ -183,6 +212,17 @@
       <p>Bedienungsanleitung für Prüfer, Planer und Administratoren</p>
       <p>Prüfung von Türen, Sicherheitsbeleuchtung, Brandmelde-, Alarm-, Rauch- und Wärmeabzugsanlagen, Rauchwarnmeldern, elektrischen Anlagen, ortsveränderlichen Geräten und Photovoltaikanlagen</p>
     </section>
+
+<div class="suche nicht-druck" role="search" hidden>
+  <div class="suche-innen">
+    <input type="search" placeholder="Anleitung durchsuchen" aria-label="Anleitung durchsuchen" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
+      role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suche-treffer">
+    <div class="suche-fenster" hidden>
+      <p class="suche-meldung" role="status"></p>
+      <ul class="suche-treffer" id="suche-treffer" role="listbox" aria-label="Treffer"></ul>
+    </div>
+  </div>
+</div>
 
 <div class="rahmen">
   <nav class="inhalt" aria-label="Inhaltsverzeichnis">
@@ -263,6 +303,7 @@
           <li><a href="#logdateien">Logdateien</a></li>
           <li><a href="#fehlerprotokoll">Fehlerprotokoll</a></li>
           <li><a href="#datenbank-update">Datenbank-Update</a></li>
+          <li><a href="#lizenz-bestaetigen">Nach dem Update: Bedingungen bestätigen</a></li>
         </ol>
       </li>
       <li><a href="#arten">7 · Die Anlagenarten im Einzelnen</a>
@@ -428,7 +469,7 @@
       Ohne Installation darf Safari die auf dem Gerät gespeicherten Daten nach einigen Tagen ohne Nutzung löschen. Prüfen Sie am iPhone deshalb immer mit der installierten App.
     </div>
     <p>Beim ersten Scannen fragt das Handy, ob die App die <strong>Kamera</strong> benutzen darf. Bitte erlauben. Wenn Sie aus Versehen „Nicht erlauben“ gewählt haben, ändern Sie das in den Einstellungen des Handys bzw. des Browsers.</p>
-    <p>Neue Versionen lädt die App <strong>beim Start automatisch</strong>, solange Sie keine Anlage in Prüfung haben. Ist gerade eine Anlage offen oder läuft die App schon länger, erscheint stattdessen unten der Hinweis <span class="ui">Eine neue Version der App ist verfügbar</span>. Tippen Sie auf <span class="ui">Jetzt aktualisieren</span>, sobald es passt. Ihre Daten bleiben dabei erhalten. Mitten in einer Prüfung wird nie ungefragt neu geladen. Welche Version läuft, steht unten auf jeder Seite.</p>
+    <p>Neue Versionen lädt die App <strong>beim Start automatisch</strong>, solange Sie keine Anlage in Prüfung haben. Ist gerade eine Anlage offen oder läuft die App schon länger, erscheint stattdessen unten der Hinweis <span class="ui">Eine neue Version der App ist verfügbar</span>. Tippen Sie auf <span class="ui">Jetzt aktualisieren</span>, sobald es passt. Ihre Daten bleiben dabei erhalten. Mitten in einer Prüfung wird nie ungefragt neu geladen. Welche Version läuft, steht unten auf jeder Seite. Nach einem Update muss ein Admin einmal die <a href="#lizenz-bestaetigen">Bedingungen bestätigen</a>.</p>
 
     <h3 id="aufbau">Aufbau der App</h3>
     <div class="mit-bild">
@@ -1355,7 +1396,7 @@
     <h3 id="einstellungen">Firmendaten, Erscheinungsbild, Rechtstexte</h3>
     <div class="mit-bild">
       <div>
-        <p>Unter <span class="ui">System</span> → <span class="ui">Einstellungen</span> finden Sie eine Übersicht, gegliedert in <strong>Firma</strong> (Firmendaten, Erscheinungsbild), <strong>Prüfungen</strong> (<a href="#arten-einschalten">Zu prüfende Anlagen</a>, Ansicht der Prüfung, Etiketten), <strong>Sicherheit</strong> (<a href="#verschluesselung">Verschlüsselung</a>), <strong>Rechtliches</strong> (Impressum und Datenschutz, Zustimmungen zur Lizenz) und <strong>System</strong> (<a href="#mail">Mail</a>, <a href="#fehlerprotokoll">Fehlerprotokoll</a>, <a href="#kundendaten-loeschen">Kundendaten löschen</a>). Ein Klick öffnet den Punkt; links sehen Sie am PC weiter alle Punkte, mit <span class="ui">Alle Einstellungen</span> geht es zurück zur Übersicht.</p>
+        <p>Unter <span class="ui">System</span> → <span class="ui">Einstellungen</span> finden Sie eine Übersicht, gegliedert in <strong>Firma</strong> (Firmendaten, Erscheinungsbild), <strong>Prüfungen</strong> (<a href="#arten-einschalten">Zu prüfende Anlagen</a>, Ansicht der Prüfung, Etiketten), <strong>Sicherheit</strong> (<a href="#verschluesselung">Verschlüsselung</a>), <strong>Rechtliches</strong> (Impressum und Datenschutz, <a href="#lizenz-bestaetigen">Bestätigungen der Lizenz</a>) und <strong>System</strong> (<a href="#mail">Mail</a>, <a href="#fehlerprotokoll">Fehlerprotokoll</a>, <a href="#kundendaten-loeschen">Kundendaten löschen</a>). Ein Klick öffnet den Punkt; links sehen Sie am PC weiter alle Punkte, mit <span class="ui">Alle Einstellungen</span> geht es zurück zur Übersicht.</p>
         <h4>Firmendaten</h4>
         <p>Unter <span class="ui">Firmendaten</span> pflegen Sie Firmenname, Adresse, Telefon, E-Mail, Website und einen Zusatz für den <strong>Kopf jedes Protokolls</strong>. Dazu kommt der <strong>Hinweistext</strong>, der unter jedem Protokoll steht. Änderungen gelten für alle künftig erstellten Protokolle. Bereits erstellte PDFs bleiben unverändert.</p>
         <h4>Sprache</h4>
@@ -1518,6 +1559,21 @@
         </div>
       </div>
       <figure class="ausschnitt"><img src="bilder/update-assistent.jpg" alt="Bildschirm Update wird eingespielt mit ausstehender Änderung, Sicherung und Knopf Datenbank jetzt aktualisieren"><figcaption>Update-Assistent</figcaption></figure>
+    </div>
+
+    <h3 id="lizenz-bestaetigen">Nach dem Update: Bedingungen bestätigen</h3>
+    <p>Nach der Ersteinrichtung und nach <strong>jeder neuen Version</strong> bestätigt ein Admin die Nutzungs- und Lizenzbedingungen, einmal für alle Benutzer. Bis dahin ist die App für Prüfer und Planer angehalten. Melden Sie sich deshalb nach einem Update möglichst bald als Admin an.</p>
+    <ol class="schritte">
+      <li>Mit dem Admin-Zugang anmelden. Steht noch ein <a href="#datenbank-update">Datenbank-Update</a> aus, kommt dieses zuerst.</li>
+      <li>Den Text im Fenster <span class="ui">Nutzungs- und Lizenzbedingungen bestätigen</span> lesen und den Haken setzen.</li>
+      <li>Auf <span class="ui">Bestätigen und fortfahren</span> tippen. Dafür ist eine Verbindung nötig. Die Abfrage erscheint für diese Version nicht noch einmal, auch nicht bei anderen Admins oder auf anderen Geräten.</li>
+    </ol>
+    <p>Prüfer und Planer sehen bis zur Bestätigung den Hinweis <span class="ui">Bestätigung durch den Administrator steht aus</span>. Sie können nicht selbst bestätigen. Hat ein Admin bestätigt, geht es bei ihnen nach spätestens einer halben Minute von selbst weiter oder sofort mit <span class="ui">Erneut prüfen</span>.</p>
+    <p><strong>Offline</strong> wird niemand angehalten: Wer die App ohne Verbindung startet, prüft wie gewohnt weiter. Der Hinweis kommt dann erst beim nächsten Start mit Netz. Laufende Prüfungen und noch nicht übertragene Eingaben bleiben auf dem Gerät und werden nach der Bestätigung übertragen.</p>
+    <p>Wer wann welche Version bestätigt hat, steht unter <span class="ui">Einstellungen → Bestätigungen der Lizenz</span>. Gespeichert werden Name, Zeitpunkt, Version und Stand der Bedingungen, keine IP-Adresse. Die Bedingungen selbst lesen Sie jederzeit über den Link unten auf jeder Seite.</p>
+    <div class="box achtung">
+      <strong>Hinweis</strong>
+      Melden Sie sich nicht ab, solange noch Eingaben zu übertragen sind. Beim Abmelden gehen sie verloren; die App fragt vorher nach. In der freien Fassung der App (AGPL-3.0) heißt das Fenster <span class="ui">Lizenz und Nutzungshinweise</span>. Dort nimmt der Admin die Hinweise nur zur Kenntnis.
     </div>
 
     <!-- ================================================================ -->
@@ -1737,8 +1793,12 @@
     <h4>Die App zeigt „Eine neue Version der App ist verfügbar“.</h4>
     <p>Tippen Sie auf <span class="ui">Jetzt aktualisieren</span>. Ihre Prüfdaten bleiben erhalten. Mitten in einer Prüfung können Sie auch erst später aktualisieren. Ohne offene Anlage lädt die App neue Versionen beim nächsten Start ohnehin von selbst.</p>
 
+    <h4>Die App zeigt „Bestätigung durch den Administrator steht aus“.</h4>
+    <p>Die App wurde aktualisiert, und noch kein Admin hat die Bedingungen für diese Version bestätigt. Bitten Sie einen Admin, sich anzumelden (siehe <a href="#lizenz-bestaetigen">Bedingungen bestätigen</a>). Ihre Eingaben bleiben auf dem Gerät. Melden Sie sich bis dahin nicht ab.</p>
+
     <p class="nur-druck" style="margin-top:32px;color:#475569">Die aktuelle Fassung dieser Anleitung finden Sie online in der App unter Menü → Hilfe.</p>
   </main>
 </div>
+<script src="suche.js" defer></script>
 </body>
 </html>
